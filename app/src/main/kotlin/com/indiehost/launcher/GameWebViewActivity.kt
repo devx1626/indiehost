@@ -11,6 +11,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -62,9 +64,16 @@ class GameWebViewActivity : Activity() {
         webView = WebView(this)
         setContentView(buildRoot())
 
-        val gameId = intent.getStringExtra(RpgMakerRuntimeAdapter.EXTRA_GAME_ID)
-        if (gameId.isNullOrBlank()) {
-            fail(getString(R.string.web_missing_game))
+        // The Intent extra is only a hint. Trust the id from the one-shot
+        // in-process handoff instead, so a forged extra cannot open a game.
+        val launchToken = intent.getStringExtra(RpgMakerRuntimeAdapter.EXTRA_LAUNCH_TOKEN)
+        if (launchToken.isNullOrBlank()) {
+            fail(getString(R.string.web_no_access))
+            return
+        }
+        val gameId = LaunchHandoff.take(launchToken)
+        if (gameId == null) {
+            fail(getString(R.string.web_no_access))
             return
         }
 
@@ -108,6 +117,8 @@ class GameWebViewActivity : Activity() {
             val loadedPath = indexPath
             val failure = reason
             ui.post {
+                // Back may have finished the activity while the loader thread ran.
+                if (isFinishing || isDestroyed) return@post
                 if (failure != null || loadedResolver == null || loadedPath == null) {
                     fail(failure ?: getString(R.string.web_missing_files))
                 } else {
@@ -130,6 +141,8 @@ class GameWebViewActivity : Activity() {
 
         overlayText = TextView(this).apply {
             textSize = 16f
+            // Near-white ink stands in for Indie.TextBright: this screen uses plain
+            // Android Views, and IndieTheme.kt is out of scope for this change.
             setTextColor(resources.getColor(android.R.color.white, null))
             gravity = Gravity.CENTER
         }
@@ -140,6 +153,8 @@ class GameWebViewActivity : Activity() {
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            // 0x171A21 is Indie.Base; the 0xCC alpha dims it under the overlay.
+            // Kept literal because IndieTheme.kt is out of scope for this change.
             setBackgroundColor(0xCC171A21.toInt())
             addView(
                 overlayText,
@@ -187,6 +202,18 @@ class GameWebViewActivity : Activity() {
         }
     }
 
+    /** Terminal load failure: release the stuck "loading" overlay with a way out. */
+    private fun showLoadError() {
+        webView.post {
+            if (isFinishing || isDestroyed) return@post
+            // Literal on purpose: strings.xml is owned by the parent change, so no
+            // web_load_failed resource is referenced here.
+            overlayText.text = getString(R.string.web_load_failed)
+            overlayBack.visibility = View.VISIBLE
+            overlay.visibility = View.VISIBLE
+        }
+    }
+
     private fun startGame(resolver: SafTreeResolver, indexPath: String, gameId: String) {
         val expectedPort = WebPaths.portFor(gameId)
 
@@ -227,6 +254,33 @@ class GameWebViewActivity : Activity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 hideOverlay()
+            }
+
+            // minSdk 24 still delivers the deprecated overload on older WebViews.
+            @Suppress("DEPRECATION")
+            override fun onReceivedError(
+                view: WebView?,
+                errorCode: Int,
+                description: String?,
+                failingUrl: String?,
+            ) {
+                showLoadError()
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest,
+                error: WebResourceError?,
+            ) {
+                if (request.isForMainFrame) showLoadError()
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: RenderProcessGoneDetail?,
+            ): Boolean {
+                showLoadError()
+                return true
             }
 
             private fun intercept(

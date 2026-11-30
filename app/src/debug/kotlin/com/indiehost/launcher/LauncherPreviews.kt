@@ -26,6 +26,8 @@ private fun HomeEmptyPreview() {
             covers = emptyMap(),
             scanning = false,
             scanMessage = "",
+            showRecents = true,
+            showChecker = true,
             onAddFolder = {},
             onLaunchItem = {},
             onLinkPin = { _, _ -> },
@@ -37,6 +39,7 @@ private fun HomeEmptyPreview() {
             onOpenRunner = {},
             onChooseHomeApp = {},
             onAllowUsage = {},
+            onOpenSettings = {},
         )
     }
 }
@@ -66,6 +69,8 @@ private fun HomeScanningPreview() {
             covers = emptyMap(),
             scanning = true,
             scanMessage = "Imported 3 games; 1 folder skipped.",
+            showRecents = true,
+            showChecker = true,
             onAddFolder = {},
             onLaunchItem = {},
             onLinkPin = { _, _ -> },
@@ -77,6 +82,7 @@ private fun HomeScanningPreview() {
             onOpenRunner = {},
             onChooseHomeApp = {},
             onAllowUsage = {},
+            onOpenSettings = {},
         )
     }
 }
@@ -112,3 +118,22 @@ private fun DrawerLoadingPreview() {
         )
     }
 }
+
+/** One preview, with a stable file-safe key used by the host PNG render test. */
+internal data class PreviewCase(
+    val key: String,
+    val label: String,
+    val content: @Composable () -> Unit,
+)
+
+/**
+ * The single source of truth for the device-less states. Android Studio reads the
+ * @Preview annotations above; the host test reads this list, so adding a state
+ * cannot silently drop it from either path.
+ */
+internal val previewCases: List<PreviewCase> = listOf(
+    PreviewCase("home-empty", "Home - empty library", { HomeEmptyPreview() }),
+    PreviewCase("home-scanning", "Home - scanning with blocked game", { HomeScanningPreview() }),
+    PreviewCase("drawer-no-matches", "Drawer - no matches", { DrawerNoMatchesPreview() }),
+    PreviewCase("drawer-loading", "Drawer - loading", { DrawerLoadingPreview() }),
+)

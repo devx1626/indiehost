@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+
 android {
     namespace = "com.indiehost.launcher"
     compileSdk = 34
@@ -78,4 +79,9 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.0")
 
     testImplementation("junit:junit:4.13.2")
+
+    // Debug-only preview state coverage lives in testDebug; it needs no extra
+    // test dependencies. PNG rendering was attempted with Robolectric but could
+    // not resolve ComponentActivity on this host — see docs/compose-previews.md.
 }
+

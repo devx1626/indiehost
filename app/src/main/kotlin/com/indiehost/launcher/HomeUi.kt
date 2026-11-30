@@ -64,7 +64,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,7 +80,7 @@ import com.indiehost.library.Game
 import com.indiehost.runtimes.RunnerShortcut
 import java.io.File
 
-private val PanelShape = RoundedCornerShape(6.dp)
+internal val PanelShape = RoundedCornerShape(6.dp)
 private val PillShape = RoundedCornerShape(2.dp)
 
 /**
@@ -99,6 +102,8 @@ internal fun HomeScreen(
     covers: Map<String, ImageBitmap>,
     scanning: Boolean,
     scanMessage: String,
+    showRecents: Boolean,
+    showChecker: Boolean,
     onAddFolder: (Uri) -> Unit,
     onLaunchItem: (LibraryItem) -> Unit,
     onLinkPin: (Game, String?) -> Unit,
@@ -110,6 +115,7 @@ internal fun HomeScreen(
     onOpenRunner: () -> Unit,
     onChooseHomeApp: () -> Unit,
     onAllowUsage: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -147,7 +153,7 @@ internal fun HomeScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { ClientBar(onOpenDrawer) }
+        item { ClientBar(onOpenDrawer, onOpenSettings) }
 
         item {
             HeroPanel(
@@ -158,52 +164,68 @@ internal fun HomeScreen(
             )
         }
 
-        item {
-            SectionLabel(stringResource(R.string.section_recent), Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
-        }
-        item {
-            when {
-                recents.isNotEmpty() -> Column {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        if (showRecents) {
+            item {
+                SectionLabel(stringResource(R.string.section_recent), Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
+            }
+            item {
+                when {
+                    recents.isNotEmpty() -> Column {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(recents, key = { it.packageName }) { app ->
+                                RecentTile(app = app, onClick = { onLaunchApp(app) })
+                            }
+                        }
+                        Text(
+                            stringResource(R.string.recents_privacy),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Indie.TextMuted,
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp),
+                        )
+                    }
+
+                    loadingApps -> Row(
+                        Modifier.padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        items(recents, key = { it.packageName }) { app ->
-                            RecentTile(app = app, onClick = { onLaunchApp(app) })
+                        CircularProgressIndicator(
+                            Modifier.size(16.dp).clearAndSetSemantics {},
+                            color = Indie.Accent,
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            stringResource(R.string.loading_apps),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+
+                    !usageAccess -> Column(Modifier.padding(horizontal = 20.dp)) {
+                        Text(
+                            stringResource(R.string.usage_access_explanation),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        TextButton(
+                            onClick = onAllowUsage,
+                            modifier = Modifier.height(48.dp),
+                        ) {
+                            Text(stringResource(R.string.allow_usage), color = Indie.Accent, style = labelStyle())
                         }
                     }
-                    Text(
-                        stringResource(R.string.recents_privacy),
+
+                    else -> Text(
+                        stringResource(R.string.no_recent),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Indie.TextMuted,
-                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 20.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-
-                loadingApps -> Row(
-                    Modifier.padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircularProgressIndicator(Modifier.size(16.dp), color = Indie.Accent, strokeWidth = 2.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.loading_apps), style = MaterialTheme.typography.bodySmall)
-                }
-
-                !usageAccess -> Column(Modifier.padding(horizontal = 20.dp)) {
-                    Text(
-                        stringResource(R.string.usage_access_explanation),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    TextButton(onClick = onAllowUsage) {
-                        Text(stringResource(R.string.allow_usage), color = Indie.Accent, style = labelStyle())
-                    }
-                }
-
-                else -> Text(
-                    stringResource(R.string.no_recent),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
             }
         }
 
@@ -217,6 +239,7 @@ internal fun HomeScreen(
                     Text(
                         stringResource(R.string.not_home),
                         style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     Spacer(Modifier.height(12.dp))
                     AccentButton(stringResource(R.string.choose_home), onChooseHomeApp, Modifier.fillMaxWidth())
@@ -271,13 +294,19 @@ internal fun HomeScreen(
                 Modifier.padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlineButton(stringResource(R.string.runner_label), onOpenRunner, Modifier.weight(1f))
                 OutlineButton(
-                    if (checking) stringResource(R.string.checking) else stringResource(R.string.check_datawin),
-                    { picker.launch(arrayOf("*/*")) },
-                    Modifier.weight(1f),
-                    enabled = !checking,
+                    stringResource(R.string.runner_label),
+                    onOpenRunner,
+                    if (showChecker) Modifier.weight(1f) else Modifier.fillMaxWidth(),
                 )
+                if (showChecker) {
+                    OutlineButton(
+                        if (checking) stringResource(R.string.checking) else stringResource(R.string.check_datawin),
+                        { picker.launch(arrayOf("*/*")) },
+                        Modifier.weight(1f),
+                        enabled = !checking,
+                    )
+                }
             }
         }
         item {
@@ -292,11 +321,14 @@ internal fun HomeScreen(
         }
         if (scanMessage.isNotEmpty()) {
             item {
+                val urgency = FeedbackPolicy.urgency(scanMessage)
+                // A quiet/INFO scan result is just news; only a problem needs a retry.
+                val showRetry = urgency.ordinal >= FeedbackUrgency.WARN.ordinal
                 StateCard(
                     title = scanMessage,
-                    urgency = FeedbackPolicy.urgency(scanMessage),
-                    actionLabel = stringResource(R.string.retry),
-                    onAction = { folderPicker.launch(null) },
+                    urgency = urgency,
+                    actionLabel = if (showRetry) stringResource(R.string.retry) else null,
+                    onAction = if (showRetry) ({ folderPicker.launch(null) }) else null,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -380,7 +412,7 @@ private fun inspectDataWin(context: Context, uri: Uri): String {
 
 /** A thin client-style top bar with the wordmark and the way into the drawer. */
 @Composable
-private fun ClientBar(onOpenDrawer: () -> Unit) {
+private fun ClientBar(onOpenDrawer: () -> Unit, onOpenSettings: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -400,8 +432,13 @@ private fun ClientBar(onOpenDrawer: () -> Unit) {
             )
             Text(stringResource(R.string.home), style = labelStyle(10.sp), color = Indie.TextMuted)
         }
-        TextButton(onClick = onOpenDrawer) {
-            Text(stringResource(R.string.all_apps), style = labelStyle(), color = Indie.Text)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onOpenDrawer, modifier = Modifier.height(48.dp)) {
+                Text(stringResource(R.string.all_apps), style = labelStyle(), color = Indie.Text)
+            }
+            TextButton(onClick = onOpenSettings, modifier = Modifier.height(48.dp)) {
+                Text(stringResource(R.string.open_settings), style = labelStyle(), color = Indie.Accent)
+            }
         }
     }
 }
@@ -413,7 +450,8 @@ private fun ClientBar(onOpenDrawer: () -> Unit) {
  */
 @Composable
 internal fun BrandMark(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
+    // Decorative art: hide it from TalkBack at the source so every caller is covered.
+    Canvas(modifier.clearAndSetSemantics {}) {
         val w = size.width
         val stroke = w * 0.11f
         drawCircle(
@@ -578,6 +616,7 @@ private fun GameRow(
             Modifier
                 .size(58.dp)
                 .clip(RoundedCornerShape(4.dp))
+                // TODO: token — these two gradient stops belong in IndieTheme.
                 .background(
                     Brush.linearGradient(
                         listOf(Color(0xFF3C6E8F), Color(0xFF1B2838)),
@@ -636,7 +675,7 @@ private fun GameRow(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,
-                    color = Indie.Accent,
+                    color = toneFor(item.reason),
                 )
             }
         }
@@ -657,6 +696,23 @@ private fun librarySubtitle(item: LibraryItem): String = when (item.reason) {
             ?: stringResource(R.string.runtime_m3)
     LibraryReason.MISSING -> stringResource(R.string.game_missing)
     LibraryReason.DUPLICATE -> stringResource(R.string.game_duplicate)
+}
+
+/** Shared status colour: normal is cyan, "needs attention" warns, hard stops error. */
+@Composable
+private fun toneFor(reason: LibraryReason?): Color = when (reason) {
+    null -> Indie.Accent
+    LibraryReason.NEEDS_PIN,
+    LibraryReason.WEBVIEW_M2,
+    LibraryReason.RUNTIME_M3,
+    LibraryReason.RENPY_M3,
+    LibraryReason.LOVE_M3,
+    LibraryReason.SCUMMVM_M3,
+    LibraryReason.DUPLICATE,
+    -> Indie.Warning
+    LibraryReason.DETECTOR_BLOCKED,
+    LibraryReason.MISSING,
+    -> MaterialTheme.colorScheme.error
 }
 
 @Composable
@@ -691,7 +747,8 @@ private fun GameDetailDialog(
     var confirmRemove by remember { mutableStateOf(false) }
     val primaryFocus = remember { FocusRequester() }
     LaunchedEffect(item.key) {
-        if (item.launchable) runCatching { primaryFocus.requestFocus() }
+        // Always give TalkBack a target: Play when launchable, the title otherwise.
+        runCatching { primaryFocus.requestFocus() }
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -717,7 +774,11 @@ private fun GameDetailDialog(
                 Spacer(Modifier.height(10.dp))
             }
 
-            Text(item.title, style = MaterialTheme.typography.titleLarge)
+            Text(
+                item.title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = if (item.launchable) Modifier else Modifier.focusRequester(primaryFocus),
+            )
             Spacer(Modifier.height(10.dp))
 
             item.game?.let { game ->
@@ -763,7 +824,7 @@ private fun GameDetailDialog(
                 Text(
                     librarySubtitle(item),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Indie.Accent,
+                    color = toneFor(item.reason),
                 )
             }
 
@@ -787,7 +848,7 @@ private fun GameDetailDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = Indie.Accent,
                         )
-                        TextButton({ onLink(null) }) {
+                        TextButton({ onLink(null) }, modifier = Modifier.height(48.dp)) {
                             Text(stringResource(R.string.unlink), color = Indie.Accent, style = labelStyle())
                         }
                     }
@@ -798,7 +859,7 @@ private fun GameDetailDialog(
                     )
 
                     else -> availablePins.forEach { pin ->
-                        TextButton({ onLink(pin.id) }) {
+                        TextButton({ onLink(pin.id) }, modifier = Modifier.height(48.dp)) {
                             Text(
                                 pin.title,
                                 color = Indie.Accent,
@@ -845,10 +906,16 @@ private fun GameDetailDialog(
 }
 
 @Composable
-private fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AccentButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     Button(
         onClick = onClick,
         modifier = modifier.height(48.dp),
+        enabled = enabled,
         shape = PillShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = Indie.Accent,
@@ -863,7 +930,7 @@ private fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier =
 }
 
 @Composable
-private fun OutlineButton(
+internal fun OutlineButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -943,7 +1010,7 @@ private fun StateCard(
                 }
                 if (actionLabel != null && onAction != null) {
                     Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = onAction) {
+                    TextButton(onClick = onAction, modifier = Modifier.height(48.dp)) {
                         Text(actionLabel, style = labelStyle(), color = Indie.Accent)
                     }
                 }
@@ -953,12 +1020,12 @@ private fun StateCard(
 }
 
 @Composable
-private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+internal fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, style = labelStyle(11.sp), color = Indie.TextMuted, modifier = modifier)
 }
 
 @Composable
-private fun labelStyle(size: androidx.compose.ui.unit.TextUnit = 11.sp) =
+internal fun labelStyle(size: androidx.compose.ui.unit.TextUnit = 11.sp) =
     androidx.compose.ui.text.TextStyle(
         fontSize = size,
         fontWeight = FontWeight.Bold,
@@ -1006,7 +1073,7 @@ internal fun AppDrawer(
                 color = Indie.TextBright,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onClose) {
+            TextButton(onClick = onClose, modifier = Modifier.height(48.dp)) {
                 Text(stringResource(R.string.home), style = labelStyle(), color = Indie.Accent)
             }
         }
@@ -1028,7 +1095,7 @@ internal fun AppDrawer(
             ),
             trailingIcon = if (query.isEmpty()) null else {
                 {
-                    TextButton(onClick = { query = "" }) {
+                    TextButton(onClick = { query = "" }, modifier = Modifier.height(48.dp)) {
                         Text(stringResource(R.string.clear_search), style = labelStyle(), color = Indie.Accent)
                     }
                 }

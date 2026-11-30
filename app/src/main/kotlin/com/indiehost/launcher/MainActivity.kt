@@ -1,7 +1,12 @@
 package com.indiehost.launcher
 
+import android.app.role.RoleManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -24,12 +29,18 @@ import com.indiehost.library.GameRepository
 import com.indiehost.library.GameSource
 import com.indiehost.library.RoomGameRepository
 import com.indiehost.library.ScanRun
+import com.indiehost.runtimes.GameLaunchToken
 import com.indiehost.runtimes.GameMakerRuntimeAdapter
 import com.indiehost.runtimes.LaunchOutcome
 import com.indiehost.runtimes.RpgMakerRuntimeAdapter
 import com.indiehost.runtimes.RunnerShortcut
 import com.indiehost.runtimes.RuntimeRegistry
 import java.util.UUID
+
+// Mirrors the private keys in Recents; kept here so the privacy sheet can clear
+// and count recent packages without changing that store's public surface.
+private const val RECENTS_PREFS = "indiehost.recents"
+private const val RECENTS_KEY_LAUNCHES = "launches"
 
 /**
  * The home app.
@@ -45,14 +56,15 @@ class MainActivity : ComponentActivity() {
     private val registry = RuntimeRegistry(
         listOf(
             runtime,
-            RpgMakerRuntimeAdapter(Engine.RPGMAKER_MV),
-            RpgMakerRuntimeAdapter(Engine.RPGMAKER_MZ),
+            RpgMakerRuntimeAdapter(Engine.RPGMAKER_MV, GameLaunchToken { LaunchHandoff.put(it) }),
+            RpgMakerRuntimeAdapter(Engine.RPGMAKER_MZ, GameLaunchToken { LaunchHandoff.put(it) }),
         ),
     )
 
     private lateinit var repository: GameRepository
     private lateinit var folderStore: GameFolderStore
     private lateinit var coverStore: CoverStore
+    private lateinit var prefs: LauncherPrefs
 
     private var games by mutableStateOf<List<RunnerShortcut>>(emptyList())
     private var library by mutableStateOf<List<Game>>(emptyList())
@@ -71,19 +83,36 @@ class MainActivity : ComponentActivity() {
     private var status by mutableStateOf("")
     private var uiReady by mutableStateOf(false)
 
+    private var showRecents by mutableStateOf(true)
+    private var showChecker by mutableStateOf(true)
+    private var homeRoleActive by mutableStateOf(false)
+    private var settingsOpen by mutableStateOf(false)
+    private var onboardingOpen by mutableStateOf(false)
+    private var onboardingStep by mutableStateOf(OnboardingStep.WELCOME)
+
     @Volatile
     private var appsLoaded = false
 
     @Volatile
     private var loading = false
 
+    /** Latest library/scan snapshot wins; older worker threads must not write state. */
+    @Volatile
+    private var loadGeneration = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repository = RoomGameRepository(applicationContext)
         folderStore = GameFolderStore(this)
         coverStore = CoverStore(this)
+        prefs = LauncherPrefs(this)
+        showRecents = prefs.showRecents
+        showChecker = prefs.showDataWinChecker
         loadLibrary()
         refreshGames()
+        homeRoleActive = isHomeRoleHeld()
+        onboardingStep = nextOnboardingStep() ?: OnboardingStep.WELCOME
+        onboardingOpen = !prefs.onboardingDone
         loadApps()
 
         setContent {
@@ -94,9 +123,15 @@ class MainActivity : ComponentActivity() {
                             CircularProgressIndicator(color = Indie.Accent)
                         }
                     } else {
-                        // Back closes the drawer; on the home screen there is nowhere
-                        // to go, which is what a home screen should do.
-                        BackHandler(enabled = drawerOpen) { drawerOpen = false }
+                        // Back unwinds the layers in order. On the bare home screen
+                        // there is nowhere to go, which is what a home screen should do.
+                        BackHandler(enabled = onboardingOpen || settingsOpen || drawerOpen) {
+                            when {
+                                onboardingOpen -> skipOnboarding()
+                                settingsOpen -> settingsOpen = false
+                                else -> drawerOpen = false
+                            }
+                        }
 
                         if (drawerOpen) {
                         AppDrawer(
@@ -118,6 +153,8 @@ class MainActivity : ComponentActivity() {
                             covers = covers,
                             scanning = scanning,
                             scanMessage = scanMessage,
+                            showRecents = showRecents,
+                            showChecker = showChecker,
                             onAddFolder = ::addFolder,
                             onLaunchItem = ::launchItem,
                             onLinkPin = ::linkPin,
@@ -129,7 +166,54 @@ class MainActivity : ComponentActivity() {
                             onOpenRunner = ::openRunner,
                             onChooseHomeApp = ::openHomeSettings,
                             onAllowUsage = ::openUsageSettings,
+                            onOpenSettings = ::openSettings,
                         )
+                        }
+
+                        if (settingsOpen) {
+                            SettingsSheet(
+                                state = settingsSnapshot(),
+                                onDismiss = { settingsOpen = false },
+                                onAddFolder = ::addFolder,
+                                onRescan = ::rescanFromSettings,
+                                onForgetFolders = ::forgetFolders,
+                                onHomeResult = ::onHomeRoleResult,
+                                onHomeFallback = ::openHomeSettings,
+                                onAllowUsage = ::openUsageSettings,
+                                onOpenRunner = { openRunner() },
+                                onToggleRecents = { enabled ->
+                                    prefs.showRecents = enabled
+                                    showRecents = enabled
+                                },
+                                onToggleChecker = { enabled ->
+                                    prefs.showDataWinChecker = enabled
+                                    showChecker = enabled
+                                },
+                                onClearRecents = ::clearRecents,
+                                onClearCovers = ::clearCovers,
+                                onCopyReport = ::copyPrivacyReport,
+                                onReplaySetup = ::replaySetup,
+                            )
+                        }
+
+                        if (onboardingOpen) {
+                            OnboardingDialog(
+                                step = onboardingStep,
+                                hasLaunchable = hasLaunchableGame(),
+                                runnerInstalled = runnerInstalled(),
+                                onWelcomeContinue = {
+                                    prefs.welcomeSeen = true
+                                    recheckOnboarding()
+                                },
+                                onStepResult = ::onHomeRoleResult,
+                                onGrantFolder = ::addFolder,
+                                onScan = ::scanFolders,
+                                onOpenRunner = { openRunner() },
+                                onFinish = ::finishOnboarding,
+                                onHomeFallback = ::openHomeSettings,
+                                onSkip = ::skipOnboarding,
+                                onBack = { onboardingStep = onboardingStep.previous() ?: onboardingStep },
+                            )
                         }
                     }
                 }
@@ -142,6 +226,8 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         // Pressing Home while already here returns to the home screen.
         drawerOpen = false
+        settingsOpen = false
+        onboardingOpen = false
     }
 
     override fun onResume() {
@@ -149,38 +235,51 @@ class MainActivity : ComponentActivity() {
         // Games are pinned in another app and usage access can be granted from
         // Settings, so both lists can change while we sit in the background.
         refreshGames()
+        homeRoleActive = isHomeRoleHeld()
         loadLibrary()
         checkFolderPermissions()
         if (appsLoaded) refreshRecents() else loadApps()
+        // Role, SAF grant and pins can all change in another app or in Settings.
+        recheckOnboarding()
     }
 
     private fun loadLibrary() {
+        val generation = ++loadGeneration
         Thread({
-            reloadLibrary(emptyList())
+            reloadLibrary(emptyList(), generation)
         }, "library-load").start()
     }
 
     /**
      * Re-reads the library and its decoded covers. Blocks: call from a worker
      * thread. [fallback] keeps the last good rows when the database read fails.
+     * A caller that has been overtaken by a newer load must not write state.
      */
-    private fun reloadLibrary(fallback: List<Game> = library) {
+    private fun reloadLibrary(fallback: List<Game> = library, generation: Int = loadGeneration) {
         val loaded = runCatching { repository.all() }.getOrElse { fallback }
         val images = loaded.mapNotNull { game ->
             game.coverPath?.let { path ->
                 coverStore.load(path)?.let { bitmap -> game.id to bitmap }
             }
         }.toMap()
+        if (generation != loadGeneration) return
         library = loaded
         covers = images
         // Reveal even when the read failed: an inline status is better than a
         // permanent splash, and the next resume retries the load.
         uiReady = true
+        // The library can arrive after the first onboarding check; recompute so
+        // a scanned-only library finishes setup without another resume.
+        recheckOnboarding()
     }
 
     private fun checkFolderPermissions() {
+        val permissionMessage = getString(R.string.folder_permission_lost)
         if (folderStore.all().any { !folderStore.hasPermission(it) }) {
-            scanMessage = getString(R.string.folder_permission_lost)
+            scanMessage = permissionMessage
+        } else if (scanMessage == permissionMessage) {
+            // The grant was restored; do not keep warning about the old loss.
+            scanMessage = ""
         }
     }
 
@@ -190,6 +289,7 @@ class MainActivity : ComponentActivity() {
             scanMessage = getString(R.string.folder_not_remembered)
             return
         }
+        recheckOnboarding()
         scanFolders()
     }
 
@@ -201,6 +301,7 @@ class MainActivity : ComponentActivity() {
         if (scanning) return
         scanning = true
         scanMessage = getString(R.string.scanning_folders)
+        val generation = ++loadGeneration
 
         Thread({
             val trees = folderStore.all()
@@ -264,13 +365,15 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            reloadLibrary(existing + imported)
+            reloadLibrary(existing + imported, generation)
             scanning = false
+            if (failure == null) prefs.scanCompleted = true
             scanMessage = when {
                 failure != null -> failure!!
                 skipped.isEmpty() -> getString(R.string.scan_result, imported.size)
                 else -> getString(R.string.scan_result_skipped, imported.size, skipped.size)
             }
+            recheckOnboarding()
         }, "folder-scan").start()
     }
 
@@ -318,6 +421,20 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** True when the merged library has at least one row IndieHost can start. */
+    private fun hasLaunchableGame(): Boolean = mergeLibrary(
+        library,
+        games.map { LibraryPin(it.id, it.title) },
+    ).any { it.launchable }
+
+    /** CapabilityPolicy is pure and English-only; map its known reasons for display. */
+    private fun localisedBlocker(reason: String): String = when (reason) {
+        "Butterscotch is not installed." -> getString(R.string.capability_runner_missing)
+        "WebView or a scanned games folder is unavailable." -> getString(R.string.capability_webview_folder)
+        "This engine has no runtime." -> getString(R.string.capability_no_runtime)
+        else -> reason
+    }
+
     private fun launchItem(item: LibraryItem) {
         val game = item.game
         if (game == null) {
@@ -337,7 +454,7 @@ class MainActivity : ComponentActivity() {
         }
         val missingCapability = CapabilityPolicy.cannotLaunchReason(game.engine, capabilities(game))
         if (missingCapability != null) {
-            status = missingCapability
+            status = localisedBlocker(missingCapability)
             return
         }
 
@@ -351,13 +468,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun linkPin(game: Game, shortcutId: String?) {
+        val generation = loadGeneration
         Thread({
             runCatching { repository.add(game.copy(linkedShortcutId = shortcutId)) }
-            reloadLibrary()
+            reloadLibrary(generation = generation)
         }, "library-link").start()
     }
 
     private fun pickCover(game: Game, uri: Uri) {
+        val generation = loadGeneration
         Thread({
             val name = coverStore.save(game.id, uri)
             if (name == null) {
@@ -367,24 +486,26 @@ class MainActivity : ComponentActivity() {
             runCatching { repository.add(game.copy(coverPath = name)) }
                 .onSuccess { status = getString(R.string.cover_saved) }
                 .onFailure { status = getString(R.string.cover_failed) }
-            reloadLibrary()
+            reloadLibrary(generation = generation)
         }, "cover-save").start()
     }
 
     private fun removeCover(game: Game) {
         val path = game.coverPath ?: return
+        val generation = loadGeneration
         Thread({
             coverStore.delete(path)
             runCatching { repository.add(game.copy(coverPath = null)) }
-            reloadLibrary()
+            reloadLibrary(generation = generation)
         }, "cover-remove").start()
     }
 
     private fun removeGame(game: Game) {
+        val generation = loadGeneration
         Thread({
             game.coverPath?.let(coverStore::delete)
             runCatching { repository.remove(game.id) }
-            reloadLibrary()
+            reloadLibrary(generation = generation)
         }, "library-remove").start()
         status = getString(R.string.removed_game)
     }
@@ -427,6 +548,172 @@ class MainActivity : ComponentActivity() {
                 getString(R.string.runner_not_installed, outcome.installUrl)
             is LaunchOutcome.Blocked -> outcome.reason
         }
+    }
+
+    // --- settings, local diagnostics and first-run setup --------------------
+
+    private fun openSettings() {
+        settingsOpen = true
+    }
+
+    private fun isHomeRoleHeld(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val manager = getSystemService(Context.ROLE_SERVICE) as? RoleManager
+            if (manager != null) return manager.isRoleHeld(RoleManager.ROLE_HOME)
+        }
+        // Older Androids have no role API; shortcut host access is the honest proxy.
+        return canListGames
+    }
+
+    private fun runnerInstalled(): Boolean = runCatching {
+        packageManager.getLaunchIntentForPackage(GameMakerRuntimeAdapter.BUTTERSCOTCH_PACKAGE) != null
+    }.getOrDefault(false)
+
+    private fun reducedMotion(): Boolean {
+        val scale = runCatching {
+            Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        return Motion.enabled(scale)
+    }
+
+    private fun recentCount(): Int =
+        getSharedPreferences(RECENTS_PREFS, Context.MODE_PRIVATE)
+            .getString(RECENTS_KEY_LAUNCHES, "")
+            ?.split('\n')
+            ?.count { it.isNotBlank() }
+            ?: 0
+
+    private fun coverCount(): Int = library.count { game ->
+        game.coverPath?.let { coverStore.file(it).isFile } == true
+    }
+
+    private fun settingsSnapshot(): SettingsState = SettingsState(
+        schemaVersion = prefs.schemaVersion,
+        folderCount = folderStore.all().size,
+        scanning = scanning,
+        isHome = homeRoleActive,
+        usageAccess = usageAccess,
+        runnerInstalled = runnerInstalled(),
+        reducedMotion = reducedMotion(),
+        coverCount = coverCount(),
+        recentCount = recentCount(),
+        libraryCount = library.size,
+        scansRecorded = prefs.scanCompleted,
+        showRecents = showRecents,
+        showDataWinChecker = showChecker,
+    )
+
+    private fun rescanFromSettings() {
+        settingsOpen = false
+        scanFolders()
+    }
+
+    private fun forgetFolders() {
+        val generation = loadGeneration
+        Thread({
+            folderStore.all().forEach(folderStore::remove)
+            reloadLibrary(generation = generation)
+            recheckOnboarding()
+        }, "folders-forget").start()
+    }
+
+    private fun clearRecents() {
+        getSharedPreferences(RECENTS_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(RECENTS_KEY_LAUNCHES)
+            .apply()
+        recents = emptyList()
+    }
+
+    private fun clearCovers() {
+        val generation = loadGeneration
+        Thread({
+            library.filter { it.coverPath != null }.forEach { game ->
+                val path = game.coverPath ?: return@forEach
+                coverStore.delete(path)
+                runCatching { repository.add(game.copy(coverPath = null)) }
+            }
+            reloadLibrary(generation = generation)
+        }, "covers-clear").start()
+    }
+
+    /** Counts and booleans only: no device ids, paths, package names or titles. */
+    private fun copyPrivacyReport(): Boolean {
+        val snapshot = PrivacySnapshot(
+            schemaVersion = prefs.schemaVersion,
+            folderCount = folderStore.all().size,
+            coverCount = coverCount(),
+            recentCount = recentCount(),
+            libraryCount = library.size,
+            scansRecorded = prefs.scanCompleted,
+            isHome = homeRoleActive,
+            runnerInstalled = runnerInstalled(),
+            usageAccess = usageAccess,
+        )
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        if (clipboard == null) {
+            status = getString(R.string.report_failed)
+            return false
+        }
+        val report = buildPrivacyReport(this, snapshot)
+        return runCatching {
+            clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.report_title), report))
+        }
+            .onSuccess { status = getString(R.string.report_copied) }
+            .onFailure { status = getString(R.string.report_failed) }
+            .isSuccess
+    }
+
+    /** Called when the role picker or SAF picker returns; refresh before reacting. */
+    private fun onHomeRoleResult() {
+        homeRoleActive = isHomeRoleHeld()
+        recheckOnboarding()
+    }
+
+    /** The next missing step, or null when everything is already in place. */
+    private fun nextOnboardingStep(): OnboardingStep? = when {
+        !prefs.welcomeSeen -> OnboardingStep.WELCOME
+        !homeRoleActive -> OnboardingStep.HOME
+        folderStore.all().let { trees ->
+            trees.isEmpty() || trees.any { tree -> !folderStore.hasPermission(tree) }
+        } -> OnboardingStep.FOLDER
+        !prefs.scanCompleted -> OnboardingStep.SCAN
+        // A scanned MV/MZ row is playable without a Butterscotch pin.
+        !hasLaunchableGame() -> OnboardingStep.PIN
+        else -> null
+    }
+
+    /** Recompute from live state; a finished setup is never left on screen. */
+    private fun recheckOnboarding() {
+        if (prefs.onboardingDone) {
+            onboardingOpen = false
+            return
+        }
+        val next = nextOnboardingStep()
+        if (next == null) {
+            finishOnboarding()
+        } else {
+            onboardingStep = next
+            onboardingOpen = true
+        }
+    }
+
+    private fun skipOnboarding() {
+        prefs.onboardingDone = true
+        onboardingOpen = false
+    }
+
+    private fun finishOnboarding() {
+        prefs.onboardingDone = true
+        onboardingOpen = false
+    }
+
+    private fun replaySetup() {
+        settingsOpen = false
+        prefs.onboardingDone = false
+        prefs.welcomeSeen = false
+        onboardingStep = OnboardingStep.WELCOME
+        onboardingOpen = true
     }
 
     private fun openHomeSettings() {

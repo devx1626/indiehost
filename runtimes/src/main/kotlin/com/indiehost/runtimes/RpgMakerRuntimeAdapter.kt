@@ -7,6 +7,16 @@ import com.indiehost.library.Game
 import java.io.File
 
 /**
+ * Mints the one-shot token that the WebView host redeems instead of trusting
+ * the game-id Intent extra. Implemented by the app module (it owns the
+ * in-process handoff); the default keeps this module host-testable and preserves
+ * the old launch behaviour until the app injects the real minter.
+ */
+fun interface GameLaunchToken {
+    fun mint(gameId: String): String
+}
+
+/**
  * RPG Maker MV/MZ runtime for games the M1 scanner found in a SAF tree.
  *
  * The game is not copied and no server is started. `GameWebViewActivity` in the
@@ -16,6 +26,7 @@ import java.io.File
  */
 class RpgMakerRuntimeAdapter(
     override val engine: Engine,
+    private val token: GameLaunchToken = GameLaunchToken { "" },
 ) : RuntimeAdapter {
 
     init {
@@ -44,9 +55,11 @@ class RpgMakerRuntimeAdapter(
         game: Game,
         shortcut: RunnerShortcut?,
     ): LaunchOutcome {
+        val launchToken = token.mint(game.id)
         val intent = Intent(GAME_WEBVIEW_ACTION)
             .setPackage(activity.packageName)
             .putExtra(EXTRA_GAME_ID, game.id)
+            .putExtra(EXTRA_LAUNCH_TOKEN, launchToken)
 
         return runCatching { activity.startActivity(intent) }
             .fold(
@@ -65,5 +78,6 @@ class RpgMakerRuntimeAdapter(
     companion object {
         const val GAME_WEBVIEW_ACTION = "com.indiehost.launcher.GAME_WEBVIEW"
         const val EXTRA_GAME_ID = "com.indiehost.launcher.game_id"
+        const val EXTRA_LAUNCH_TOKEN = "com.indiehost.launcher.launch_token"
     }
 }
