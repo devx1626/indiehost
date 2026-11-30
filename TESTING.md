@@ -16,7 +16,7 @@ has never run in this environment (`adb` is broken here); do not report it as pa
 | --- | --- | --- | --- |
 | JVM unit tests (`:detect`) | `GameMakerWad` parsing, `EngineDetector` fingerprints, blockers | JUnit 4 | **19 tests**, passing |
 | JVM unit tests (`:library`) | `Game` ↔ `GameEntity` mapping, enum fallback | JUnit 4 | **3 tests**, passing |
-| JVM unit tests (`:app`) | SAF scan/progress, merge/duplicates, covers, WebView paths/origins, search, capabilities, feedback, contrast, motion, previews, compatibility | JUnit 4 | **43 tests**, passing |
+| JVM unit tests (`:app`) | SAF scan/progress, merge/duplicates, covers, WebView paths/origins, search, capabilities, feedback, contrast, motion, previews, compatibility, launch handoff | JUnit 4 | **48 tests**, passing |
 | JVM unit tests (`:runtimes`) | Adapter registry, WebView action constants, pin policy | JUnit 4 | **7 tests**, passing |
 | Instrumented tests | Room DAO round trip | AndroidX Test | 1 test written (`GameDaoTest`), **not run here**; run via `tools/device_checks.sh --dao` |
 | Manual device tests | Home role, pin, scan, covers, launch, recents, drawer, permissions | Human + adb | Required per release; script and synthetic fixture provided; cases not yet run |
@@ -69,6 +69,7 @@ maps unknown engine names to `UNKNOWN`, and keeps optional fields null.
 - `MotionTest` (2): zero/negative animator scale disables decorative motion.
 - `LauncherPreviewsTest` (1, debug): the four key state previews still exist.
 - `CompatibilityTest` (1): every `Engine` value has a documented route.
+- `LaunchHandoffTest` (5): one-shot token, wrong token, TTL expiry and clear.
 - `CapabilityPolicyTest` (3): launch gating for GameMaker and RPG Maker engines.
 - `FeedbackPolicyTest` (3): urgency classification, priority and TTL expiry.
 
@@ -99,7 +100,7 @@ The fixtures are synthetic; no real game data is used.
 ```
 
 Expected: `:detect:test` reports 19 passed, `:library:testDebugUnitTest` 3,
-`:app:testDebugUnitTest` 43 and `:runtimes:testDebugUnitTest` 7, all with 0 failures. A
+`:app:testDebugUnitTest` 48 and `:runtimes:testDebugUnitTest` 7, all with 0 failures. A
 detector failure blocks any release. `gradle test` does **not** run
 `library/src/androidTest`; that needs a device.
 
@@ -523,7 +524,7 @@ guessing.
 Before tagging or sideloading a build:
 
 - [ ] `./gradlew :detect:test` — 19/19.
-- [ ] `./gradlew :app:testDebugUnitTest` (43), `:library:testDebugUnitTest` (3) and
+- [ ] `./gradlew :app:testDebugUnitTest` (48), `:library:testDebugUnitTest` (3) and
       `:runtimes:testDebugUnitTest` (7) — green.
 - [ ] `./gradlew :app:assembleDebug` — success.
 - [ ] MT-01 through MT-06 pass on the baseline.

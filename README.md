@@ -43,8 +43,9 @@ game client:
 The MV/MZ route and the M1 flows are **code-complete but device-unverified** in this build:
 MT-21…MT-34 have not been run on hardware. Encrypted `.rpgmvp`/`.rpgmvo` assets are not
 decrypted, save export is deferred, and no compatibility numbers are claimed — see
-[COMPATIBILITY.md](COMPATIBILITY.md). Run `tools/device_checks.sh` from a workstation with
-adb to verify them.
+[COMPATIBILITY.md](COMPATIBILITY.md), which defines the supported / degraded / unsupported
+tiers and the device evidence required to assign them. Run `tools/device_checks.sh` from a
+workstation with adb to verify them.
 
 ## Downloads
 
@@ -64,7 +65,7 @@ as the `app-debug` artifact.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, flows, contracts, technical debt |
 | [ROADMAP.md](ROADMAP.md) | Milestones and exit criteria |
 | [TESTING.md](TESTING.md) | Automated and manual test protocol |
-| [COMPATIBILITY.md](COMPATIBILITY.md) | Device results template; currently no measured data |
+| [COMPATIBILITY.md](COMPATIBILITY.md) | Device/engine tiers, evidence checklist and results template; currently no measured data |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Build, style, commit and release workflow |
 | [LICENSING.md](LICENSING.md) | AGPL boundary, game-data policy, third-party licences |
 | [SECURITY.md](SECURITY.md) | Permissions, exported components, threat model |
