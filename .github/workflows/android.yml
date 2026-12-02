@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to check (e.g. 0.4.1); must match docs/releases/<version>.md and versionName"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -41,9 +46,21 @@ jobs:
           gradle-version: "8.7"
           cache-provider: basic
 
-      # The detector is pure Kotlin/JVM; these are the 12 host tests.
+      # Every host-testable module; device cases stay in TESTING.md.
       - name: Host tests
-        run: gradle :detect:test --console=plain
+        run: gradle test --console=plain
+
+      - name: Purity and hygiene gates
+        run: |
+          set -e
+          if grep -R "^import android\." detect/src/main/kotlin; then
+            echo "::error:::detect must stay pure Kotlin/JVM"
+            exit 1
+          fi
+          if git ls-files | grep -iE '\.(jks|keystore|p12|pfx|pk8|pem|key)$'; then
+            echo "::error::a key or keystore is tracked"
+            exit 1
+          fi
 
       - name: Debug APK
         run: gradle :app:assembleDebug --console=plain
@@ -55,3 +72,120 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: |
+            **/build/test-results/**
+            **/build/reports/tests/**
+          if-no-files-found: warn
+          retention-days: 7
+
+  checks:
+    name: Required checks
+    runs-on: ubuntu-latest
+    needs: build
+    if: always() && !cancelled()
+    steps:
+      - name: Verify build succeeded
+        run: |
+          if [ "${{ needs.build.result }}" != "success" ]; then
+            echo "::error::build job did not succeed"
+            exit 1
+          fi
+          echo "All required checks passed."
+
+  publish-readiness:
+    name: Publish readiness gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: checks
+    # Manual runs only. always() lets us inspect needs.checks.result and give an
+    # actionable error instead of silently skipping when a dependency fails.
+    if: always() && !cancelled() && github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Validate release readiness
+        env:
+          VERSION: ${{ inputs.version }}
+          CHECKS_RESULT: ${{ needs.checks.result }}
+        run: |
+          set -euo pipefail
+
+          summary="$GITHUB_STEP_SUMMARY"
+          version="${VERSION:-}"
+          notes="docs/releases/${version}.md"
+
+          fail() {
+            echo "::error::$1"
+            {
+              echo "**Result: FAILED**"
+              echo
+              echo "$1"
+              echo
+              echo "No tag, release or push was created by this workflow."
+              echo "Fix the issue above and rerun the gate. See \`docs/releases/publish-checklist.md\`."
+            } >> "$summary"
+            exit 1
+          }
+
+          {
+            echo "## Publish readiness gate: ${version:-<missing>}"
+            echo
+          } >> "$summary"
+
+          # (d) The required checks aggregator must have succeeded.
+          if [ "$CHECKS_RESULT" != "success" ]; then
+            fail "required 'checks' job result is '$CHECKS_RESULT', not 'success'. Rerun the workflow and make sure host tests, the purity/hygiene gates and the debug APK all pass."
+          fi
+
+          # Guard the path built from user input (no traversal or empty version).
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'; then
+            fail "version '$version' is not a valid release version (expected e.g. 0.4.1). Re-run the workflow with a valid 'version' input."
+          fi
+
+          # (a) Notes file must exist and be non-empty.
+          if [ ! -f "$notes" ]; then
+            fail "release notes '$notes' do not exist. Add that file before publishing."
+          fi
+          if [ ! -s "$notes" ]; then
+            fail "release notes '$notes' are empty. Add release notes with a SHA-256 line."
+          fi
+
+          # (b) Notes must carry a SHA-256 label and a 64-hex digest.
+          if ! grep -Eiq 'sha-?256[^0-9a-f]*[0-9a-f]{64}' "$notes"; then
+            fail "'$notes' has no SHA-256 line with a 64-character hex digest. Add e.g. \`**SHA-256:** \`<64 hex chars>\`\` and verify it against the signed APK."
+          fi
+
+          # (c) App versionName must match the requested version.
+          actual="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' app/build.gradle.kts | head -n 1 || true)"
+          if [ -z "$actual" ]; then
+            fail "could not read versionName from app/build.gradle.kts. Restore the versionName declaration."
+          fi
+          if [ "$actual" != "$version" ]; then
+            fail "versionName in app/build.gradle.kts is '$actual' but the requested version is '$version'. Align them before publishing."
+          fi
+
+          # (e) Success summary with the remaining manual steps.
+          {
+            echo "**Result: READY to publish.** All automated checks passed."
+            echo
+            echo "### Validated"
+            echo "- [x] \`checks\` job succeeded (host tests, hygiene gates, debug APK)"
+            echo "- [x] \`$notes\` exists and is non-empty"
+            echo "- [x] \`$notes\` contains a SHA-256 line with a 64-hex digest"
+            echo "- [x] \`versionName\` in \`app/build.gradle.kts\` is \`$version\`"
+            echo
+            echo "### Next steps — done manually, not by this workflow"
+            echo "1. Build and sign the release APK locally with your own keystore and confirm its SHA-256 matches \`$notes\`."
+            echo "2. Tag and push: \`git tag -a v$version -m 'Release $version' && git push origin v$version\`."
+            echo "3. Publish: \`gh release create v$version <signed-apk> --notes-file $notes --title 'IndieHost $version'\`."
+            echo "4. Verify the tag, APK and SHA-256 on the GitHub release page."
+            echo
+            echo "This job created no tag, release, commit or push. See \`docs/releases/publish-checklist.md\`."
+          } >> "$summary"

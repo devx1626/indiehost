@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+
 android {
     namespace = "com.indiehost.launcher"
     compileSdk = 34
@@ -32,8 +33,8 @@ android {
         applicationId = "com.indiehost.launcher"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 6
+        versionName = "0.4.1"
     }
 
     buildFeatures {
@@ -74,4 +75,13 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("androidx.webkit:webkit:1.12.0")
+
+    testImplementation("junit:junit:4.13.2")
+
+    // Debug-only preview state coverage lives in testDebug; it needs no extra
+    // test dependencies. PNG rendering was attempted with Robolectric but could
+    // not resolve ComponentActivity on this host — see docs/compose-previews.md.
 }
+
