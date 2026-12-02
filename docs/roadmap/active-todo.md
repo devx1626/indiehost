@@ -7,7 +7,7 @@
 ## Integration gate — DONE
 
 - [x] **G1 — Full gate after five merged workstreams.** `gradle test :app:assembleDebug`
-      passed: 19 detector + 3 library + 7 runtime + 48 app tests; debug APK built.
+      passed: 19 detector + 3 library + 7 runtime + 52 app tests; debug APK built.
       Robolectric PNG rendering could not resolve `ComponentActivity` on this aarch64 host;
       it was backed out and documented in `docs/compose-previews.md`. The state-coverage
       test remains in the gate.
@@ -25,17 +25,29 @@
       scan RETRY gating, dialog focus, generation counters, capability/onboarding fixes,
       one-shot launch token, 19 audit gaps addressed (remaining P2/P3 items listed below).
 
-## Remaining code-side items (P2/P3, not device-blocked)
+## Code-side items — done
 
-- [ ] Hoist `selectedGameId` from HomeUi into MainActivity so the Home key clears the detail dialog.
-- [ ] Add `onSaveInstanceState` for drawer query, detail dialog and data.win report.
-- [ ] Move hardcoded colours (hero ghost ink, row gradient, WebView scrim) into `IndieTheme` tokens.
-- [ ] Move `CapabilityPolicy` reason strings into `strings.xml` instead of mapping English text in MainActivity.
-- [ ] Add a load timeout to `GameWebViewActivity` for errors that produce neither `onPageFinished` nor `onReceivedError`.
+- [x] `detailGameId` is owned by `MainActivity`; the Home intent clears the detail dialog.
+- [x] `onSaveInstanceState` restores drawer open, drawer query, detail dialog, settings,
+      onboarding open/step and the finished data.win report. An in-flight data.win check is
+      not resumable across rotation and comes back empty, which is the honest state.
+- [x] `Indie.GhostInk`, `CoverGradientStart/End` and `WebScrim` replace the hardcoded colours.
+- [x] `CapabilityPolicy.cannotLaunchReason` returns `CapabilityFailure`; `MainActivity` maps
+      the enum to `strings.xml` and no longer matches English text.
+- [x] `GameWebViewActivity` fails a page after 12 s if it produces neither
+      `onPageFinished` nor `onReceivedError`, and cancels the timeout on destroy.
+- [x] Informational status lines expire after 8 s; warnings and blockers persist. The
+      generation guard stops an old timer from clearing a newer message, and rotation
+      re-arms the timer for a restored info line.
+- [x] Settings switch rows are one TalkBack node (`toggleable` + `Role.Switch`) with a
+      48 dp minimum height instead of separate row/switch targets.
+- [x] Per-root SAF reconnect: a revoked tree is named on the home screen and in Settings;
+      `RECONNECT` replaces that tree and rescans. Four host tests cover the URI label
+      helper; MT-45 is the device case.
 
 ## Blocked on external inputs
 
-- [ ] **T6 — Run MT-01…MT-41 and `GameDaoTest` on a real device.** Needs working adb, a
+- [ ] **T6 — Run MT-01…MT-45 and `GameDaoTest` on a real device.** Needs working adb, a
       maintainer workstation and legal game copies. Script and cases are ready.
 - [ ] **T7 — Fill measured device rows in `COMPATIBILITY.md`.** Needs T6 results.
 - [ ] **T8 — Emulation phase.** Separate future project; requires maintainer information and

@@ -53,7 +53,7 @@ class CapabilityPolicyTest {
     fun `unsupported engines are never launchable and explain why`() {
         assertFalse(CapabilityPolicy.canLaunchGame(Engine.RENPY, ready))
         assertEquals(
-            "This engine has no runtime.",
+            CapabilityFailure.NO_RUNTIME,
             CapabilityPolicy.cannotLaunchReason(Engine.RENPY, ready),
         )
         assertNull(CapabilityPolicy.cannotLaunchReason(Engine.RPGMAKER_MV, ready))

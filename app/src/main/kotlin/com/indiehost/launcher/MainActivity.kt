@@ -8,6 +8,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -73,6 +75,7 @@ class MainActivity : ComponentActivity() {
 
     private var scanning by mutableStateOf(false)
     private var scanMessage by mutableStateOf("")
+    private var folderRoots by mutableStateOf<List<FolderRoot>>(emptyList())
 
     private var apps by mutableStateOf<List<LauncherApp>>(emptyList())
     private var recents by mutableStateOf<List<LauncherApp>>(emptyList())
@@ -90,6 +93,9 @@ class MainActivity : ComponentActivity() {
     private var onboardingOpen by mutableStateOf(false)
     private var onboardingStep by mutableStateOf(OnboardingStep.WELCOME)
 
+    /** Open library detail row. Owned here so Home-as-intent can close it too. */
+    private var detailGameId by mutableStateOf<String?>(null)
+
     @Volatile
     private var appsLoaded = false
 
@@ -100,12 +106,17 @@ class MainActivity : ComponentActivity() {
     @Volatile
     private var loadGeneration = 0
 
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var statusGeneration = 0
+    private var statusTimeout: Runnable? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repository = RoomGameRepository(applicationContext)
         folderStore = GameFolderStore(this)
         coverStore = CoverStore(this)
         prefs = LauncherPrefs(this)
+        refreshFolderRoots()
         showRecents = prefs.showRecents
         showChecker = prefs.showDataWinChecker
         loadLibrary()
@@ -114,6 +125,7 @@ class MainActivity : ComponentActivity() {
         onboardingStep = nextOnboardingStep() ?: OnboardingStep.WELCOME
         onboardingOpen = !prefs.onboardingDone
         loadApps()
+        savedInstanceState?.let(::restoreUiState)
 
         setContent {
             IndieTheme {
@@ -155,7 +167,11 @@ class MainActivity : ComponentActivity() {
                             scanMessage = scanMessage,
                             showRecents = showRecents,
                             showChecker = showChecker,
+                            detailGameId = detailGameId,
+                            onSelectGame = { detailGameId = it },
+                            folderRoots = folderRoots,
                             onAddFolder = ::addFolder,
+                            onReconnectFolder = ::reconnectFolder,
                             onLaunchItem = ::launchItem,
                             onLinkPin = ::linkPin,
                             onPickCover = ::pickCover,
@@ -175,6 +191,7 @@ class MainActivity : ComponentActivity() {
                                 state = settingsSnapshot(),
                                 onDismiss = { settingsOpen = false },
                                 onAddFolder = ::addFolder,
+                                onReconnectFolder = ::reconnectFolder,
                                 onRescan = ::rescanFromSettings,
                                 onForgetFolders = ::forgetFolders,
                                 onHomeResult = ::onHomeRoleResult,
@@ -228,6 +245,30 @@ class MainActivity : ComponentActivity() {
         drawerOpen = false
         settingsOpen = false
         onboardingOpen = false
+        detailGameId = null
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_DRAWER, drawerOpen)
+        outState.putBoolean(KEY_SETTINGS, settingsOpen)
+        outState.putBoolean(KEY_ONBOARDING, onboardingOpen)
+        outState.putString(KEY_ONBOARDING_STEP, onboardingStep.name)
+        outState.putString(KEY_DETAIL_GAME, detailGameId)
+        outState.putString(KEY_STATUS, status)
+    }
+
+    /** Rotation must not drop the user out of a sheet, dialog or onboarding step. */
+    private fun restoreUiState(state: Bundle) {
+        drawerOpen = state.getBoolean(KEY_DRAWER, drawerOpen)
+        settingsOpen = state.getBoolean(KEY_SETTINGS, settingsOpen)
+        onboardingOpen = state.getBoolean(KEY_ONBOARDING, onboardingOpen)
+        state.getString(KEY_ONBOARDING_STEP)?.let { name ->
+            OnboardingStep.entries.firstOrNull { it.name == name }?.let { onboardingStep = it }
+        }
+        detailGameId = state.getString(KEY_DETAIL_GAME)
+        // Re-run through showStatus so an informational line re-arms its TTL.
+        state.getString(KEY_STATUS)?.takeIf { it.isNotBlank() }?.let(::showStatus)
     }
 
     override fun onResume() {
@@ -274,13 +315,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkFolderPermissions() {
-        val permissionMessage = getString(R.string.folder_permission_lost)
-        if (folderStore.all().any { !folderStore.hasPermission(it) }) {
-            scanMessage = permissionMessage
-        } else if (scanMessage == permissionMessage) {
-            // The grant was restored; do not keep warning about the old loss.
-            scanMessage = ""
-        }
+        refreshFolderRoots()
+        // Lost grants get a card per folder; the old generic line is redundant.
+        if (scanMessage == getString(R.string.folder_permission_lost)) scanMessage = ""
+    }
+
+    private fun refreshFolderRoots() {
+        folderRoots = folderStore.roots(getString(R.string.folder_unnamed))
     }
 
     private fun addFolder(uri: Uri) {
@@ -289,15 +330,34 @@ class MainActivity : ComponentActivity() {
             scanMessage = getString(R.string.folder_not_remembered)
             return
         }
+        refreshFolderRoots()
         recheckOnboarding()
         scanFolders()
     }
 
     /**
-     * Scans every remembered tree. Rows the scan does not see are left alone;
-     * only an explicit Remove deletes a game.
+     * The user re-picked a folder whose grant was revoked. Replace the stale
+     * tree, then scan every root so its rows become available again.
      */
-    private fun scanFolders() {
+    private fun reconnectFolder(old: Uri, new: Uri) {
+        if (scanning) return
+        if (!folderStore.replace(old, new)) {
+            scanMessage = getString(R.string.folder_not_remembered)
+            refreshFolderRoots()
+            return
+        }
+        refreshFolderRoots()
+        recheckOnboarding()
+        scanFolders(retiredTree = old.toString().takeIf { old != new })
+    }
+
+    /**
+     * Scans every remembered tree. Rows the scan does not see are left alone;
+     * only an explicit Remove deletes a game. [retiredTree] is the old tree URI
+     * when a revoked folder was replaced, so its rows become unavailable instead
+     * of staying launchable against a path the app can no longer read.
+     */
+    private fun scanFolders(retiredTree: String? = null) {
         if (scanning) return
         scanning = true
         scanMessage = getString(R.string.scanning_folders)
@@ -306,6 +366,18 @@ class MainActivity : ComponentActivity() {
         Thread({
             val trees = folderStore.all()
             val existing = runCatching { repository.all() }.getOrElse { emptyList() }
+            val retiredIds = if (retiredTree == null) {
+                emptySet()
+            } else {
+                existing
+                    .filter { it.source == GameSource.SCANNED && it.treeUri == retiredTree }
+                    .map { it.id }
+                    .toSet()
+            }
+            retiredIds.forEach { runCatching { repository.setAvailable(it, false) } }
+            val effectiveExisting = existing.map {
+                if (it.id in retiredIds) it.copy(available = false) else it
+            }
             val imported = mutableListOf<Game>()
             val skipped = mutableListOf<String>()
             val scanId = "run-${UUID.randomUUID()}"
@@ -314,7 +386,9 @@ class MainActivity : ComponentActivity() {
 
             for (tree in trees) {
                 if (!folderStore.hasPermission(tree)) {
-                    failure = getString(R.string.folder_permission_lost)
+                    // The per-root card owns the reconnect action; keep scanning
+                    // the roots that are still readable.
+                    skipped += folderDisplayName(tree.toString(), getString(R.string.folder_unnamed))
                     continue
                 }
                 val document = DocumentFile.fromTreeUri(this, tree)
@@ -325,7 +399,7 @@ class MainActivity : ComponentActivity() {
                 val result = GameScanner().scan(
                     SafGameFolder(this, tree, document),
                     tree.toString(),
-                    existing + imported,
+                    effectiveExisting + imported,
                     scanId = scanId,
                     progress = { p ->
                         if (!p.done) {
@@ -341,7 +415,7 @@ class MainActivity : ComponentActivity() {
                 // A folder that this scan did not see is marked unavailable, not
                 // deleted. Its cover, pin link and added time stay intact.
                 val seenIds = result.games.map { it.id }.toSet()
-                existing
+                effectiveExisting
                     .filter {
                         it.source == GameSource.SCANNED &&
                             it.treeUri == tree.toString() &&
@@ -365,7 +439,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            reloadLibrary(existing + imported, generation)
+            reloadLibrary(effectiveExisting + imported, generation)
             scanning = false
             if (failure == null) prefs.scanCompleted = true
             scanMessage = when {
@@ -427,12 +501,33 @@ class MainActivity : ComponentActivity() {
         games.map { LibraryPin(it.id, it.title) },
     ).any { it.launchable }
 
-    /** CapabilityPolicy is pure and English-only; map its known reasons for display. */
-    private fun localisedBlocker(reason: String): String = when (reason) {
-        "Butterscotch is not installed." -> getString(R.string.capability_runner_missing)
-        "WebView or a scanned games folder is unavailable." -> getString(R.string.capability_webview_folder)
-        "This engine has no runtime." -> getString(R.string.capability_no_runtime)
-        else -> reason
+    /**
+     * Shows a status line. Informational messages expire so a stale "Saved" does
+     * not sit under the library forever; warnings and blockers stay until the
+     * next action replaces them.
+     */
+    @Synchronized
+    private fun showStatus(message: String) {
+        status = message
+        statusGeneration += 1
+        statusTimeout?.let(uiHandler::removeCallbacks)
+        val generation = statusGeneration
+        val timeout = Runnable {
+            if (generation == statusGeneration) status = ""
+        }
+        statusTimeout = timeout
+        if (message.isNotBlank() &&
+            FeedbackPolicy.urgency(message).ordinal < FeedbackUrgency.WARN.ordinal
+        ) {
+            uiHandler.postDelayed(timeout, STATUS_TTL_MS)
+        }
+    }
+
+    /** CapabilityPolicy stays pure; the enum is mapped to a localised string here. */
+    private fun localisedBlocker(failure: CapabilityFailure): String = when (failure) {
+        CapabilityFailure.RUNNER_MISSING -> getString(R.string.capability_runner_missing)
+        CapabilityFailure.WEBVIEW_OR_FOLDER_MISSING -> getString(R.string.capability_webview_folder)
+        CapabilityFailure.NO_RUNTIME -> getString(R.string.capability_no_runtime)
     }
 
     private fun launchItem(item: LibraryItem) {
@@ -443,28 +538,30 @@ class MainActivity : ComponentActivity() {
         }
         val blocker = game.blocker
         if (blocker != null) {
-            status = blocker
+            showStatus(blocker)
             return
         }
 
         val adapter = registry.forEngine(game.engine)
         if (adapter == null) {
-            status = getString(R.string.not_hosted_short)
+            showStatus(getString(R.string.not_hosted_short))
             return
         }
         val missingCapability = CapabilityPolicy.cannotLaunchReason(game.engine, capabilities(game))
         if (missingCapability != null) {
-            status = localisedBlocker(missingCapability)
+            showStatus(localisedBlocker(missingCapability))
             return
         }
 
         val pin = game.linkedShortcutId?.let { id -> games.firstOrNull { it.id == id } }
-        status = when (val outcome = adapter.launch(this, game, pin)) {
-            is LaunchOutcome.Launched -> ""
-            is LaunchOutcome.RuntimeNotInstalled ->
-                getString(R.string.runner_not_installed, outcome.installUrl)
-            is LaunchOutcome.Blocked -> outcome.reason
-        }
+        showStatus(
+            when (val outcome = adapter.launch(this, game, pin)) {
+                is LaunchOutcome.Launched -> ""
+                is LaunchOutcome.RuntimeNotInstalled ->
+                    getString(R.string.runner_not_installed, outcome.installUrl)
+                is LaunchOutcome.Blocked -> outcome.reason
+            },
+        )
     }
 
     private fun linkPin(game: Game, shortcutId: String?) {
@@ -480,12 +577,12 @@ class MainActivity : ComponentActivity() {
         Thread({
             val name = coverStore.save(game.id, uri)
             if (name == null) {
-                status = getString(R.string.cover_failed)
+                showStatus(getString(R.string.cover_failed))
                 return@Thread
             }
             runCatching { repository.add(game.copy(coverPath = name)) }
-                .onSuccess { status = getString(R.string.cover_saved) }
-                .onFailure { status = getString(R.string.cover_failed) }
+                .onSuccess { showStatus(getString(R.string.cover_saved)) }
+                .onFailure { showStatus(getString(R.string.cover_failed)) }
             reloadLibrary(generation = generation)
         }, "cover-save").start()
     }
@@ -507,26 +604,30 @@ class MainActivity : ComponentActivity() {
             runCatching { repository.remove(game.id) }
             reloadLibrary(generation = generation)
         }, "library-remove").start()
-        status = getString(R.string.removed_game)
+        showStatus(getString(R.string.removed_game))
     }
 
     private fun launchGame(shortcut: RunnerShortcut) {
-        status = when (val outcome = runtime.launchShortcut(this, shortcut)) {
-            is LaunchOutcome.Launched -> ""
-            is LaunchOutcome.RuntimeNotInstalled ->
-                getString(R.string.runner_not_installed, outcome.installUrl)
-            is LaunchOutcome.Blocked -> outcome.reason
-        }
+        showStatus(
+            when (val outcome = runtime.launchShortcut(this, shortcut)) {
+                is LaunchOutcome.Launched -> ""
+                is LaunchOutcome.RuntimeNotInstalled ->
+                    getString(R.string.runner_not_installed, outcome.installUrl)
+                is LaunchOutcome.Blocked -> outcome.reason
+            },
+        )
     }
 
     private fun launchApp(app: LauncherApp) {
         Recents.record(this, app.packageName)
-        status = if (InstalledApps.launch(this, app)) {
-            drawerOpen = false
-            ""
-        } else {
-            getString(R.string.could_not_open, app.label)
-        }
+        showStatus(
+            if (InstalledApps.launch(this, app)) {
+                drawerOpen = false
+                ""
+            } else {
+                getString(R.string.could_not_open, app.label)
+            },
+        )
     }
 
     private fun openAppInfo(app: LauncherApp) {
@@ -542,12 +643,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openRunner(message: String) {
-        status = when (val outcome = runtime.launch(this, runnerOnlyGame(getString(R.string.runner_name)))) {
-            is LaunchOutcome.Launched -> message
-            is LaunchOutcome.RuntimeNotInstalled ->
-                getString(R.string.runner_not_installed, outcome.installUrl)
-            is LaunchOutcome.Blocked -> outcome.reason
-        }
+        showStatus(
+            when (val outcome = runtime.launch(this, runnerOnlyGame(getString(R.string.runner_name)))) {
+                is LaunchOutcome.Launched -> message
+                is LaunchOutcome.RuntimeNotInstalled ->
+                    getString(R.string.runner_not_installed, outcome.installUrl)
+                is LaunchOutcome.Blocked -> outcome.reason
+            },
+        )
     }
 
     // --- settings, local diagnostics and first-run setup --------------------
@@ -590,6 +693,7 @@ class MainActivity : ComponentActivity() {
     private fun settingsSnapshot(): SettingsState = SettingsState(
         schemaVersion = prefs.schemaVersion,
         folderCount = folderStore.all().size,
+        folderRoots = folderRoots,
         scanning = scanning,
         isHome = homeRoleActive,
         usageAccess = usageAccess,
@@ -612,6 +716,7 @@ class MainActivity : ComponentActivity() {
         val generation = loadGeneration
         Thread({
             folderStore.all().forEach(folderStore::remove)
+            runOnUiThread { refreshFolderRoots() }
             reloadLibrary(generation = generation)
             recheckOnboarding()
         }, "folders-forget").start()
@@ -652,15 +757,15 @@ class MainActivity : ComponentActivity() {
         )
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         if (clipboard == null) {
-            status = getString(R.string.report_failed)
+            showStatus(getString(R.string.report_failed))
             return false
         }
         val report = buildPrivacyReport(this, snapshot)
         return runCatching {
             clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.report_title), report))
         }
-            .onSuccess { status = getString(R.string.report_copied) }
-            .onFailure { status = getString(R.string.report_failed) }
+            .onSuccess { showStatus(getString(R.string.report_copied)) }
+            .onFailure { showStatus(getString(R.string.report_failed)) }
             .isSuccess
     }
 
@@ -718,12 +823,27 @@ class MainActivity : ComponentActivity() {
 
     private fun openHomeSettings() {
         runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-            .onFailure { status = getString(R.string.home_settings_hint) }
+            .onFailure { showStatus(getString(R.string.home_settings_hint)) }
     }
 
     private fun openUsageSettings() {
         runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-            .onFailure { status = getString(R.string.usage_settings_hint) }
+            .onFailure { showStatus(getString(R.string.usage_settings_hint)) }
+    }
+
+    override fun onDestroy() {
+        uiHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val STATUS_TTL_MS = 8_000L
+        const val KEY_DRAWER = "ui.drawer"
+        const val KEY_SETTINGS = "ui.settings"
+        const val KEY_ONBOARDING = "ui.onboarding"
+        const val KEY_ONBOARDING_STEP = "ui.onboarding.step"
+        const val KEY_DETAIL_GAME = "ui.detail.game"
+        const val KEY_STATUS = "ui.status"
     }
 }
 

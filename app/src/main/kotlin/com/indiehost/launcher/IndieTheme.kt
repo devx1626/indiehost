@@ -52,6 +52,16 @@ internal object Indie {
     val HeroGradient = Brush.linearGradient(
         listOf(Color(0xFF2A475E), Color(0xFF1B2838), Color(0xFF171A21)),
     )
+
+    /** Oversized ghost initial in the hero; the old literal was white at 5%. */
+    val GhostInk = Color.White.copy(alpha = 0.05f)
+
+    /** Cover placeholder gradient stops. */
+    val CoverGradientStart = Color(0xFF3C6E8F)
+    val CoverGradientEnd = Color(0xFF1B2838)
+
+    /** Dim scrim behind the WebView's loading / failure overlay (Base at 80%). */
+    val WebScrim = Color(0xCC171A21)
 }
 
 private val indieColors = darkColorScheme(

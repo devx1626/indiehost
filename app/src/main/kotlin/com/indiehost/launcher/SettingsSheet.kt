@@ -6,14 +6,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
@@ -38,6 +41,7 @@ import androidx.compose.ui.window.Dialog
 internal data class SettingsState(
     val schemaVersion: Int,
     val folderCount: Int,
+    val folderRoots: List<FolderRoot>,
     val scanning: Boolean,
     val isHome: Boolean,
     val usageAccess: Boolean,
@@ -98,6 +102,7 @@ internal fun SettingsSheet(
     state: SettingsState,
     onDismiss: () -> Unit,
     onAddFolder: (Uri) -> Unit,
+    onReconnectFolder: (Uri, Uri) -> Unit,
     onRescan: () -> Unit,
     onForgetFolders: () -> Unit,
     onHomeResult: () -> Unit,
@@ -111,16 +116,14 @@ internal fun SettingsSheet(
     onCopyReport: () -> Boolean,
     onReplaySetup: () -> Unit,
 ) {
-    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) onAddFolder(uri)
-    }
-    val requestHome = rememberHomeRoleRequester(onHomeResult, onHomeFallback)
     // Destructive rows ask twice; the value names the row awaiting confirmation.
     var confirmAction by remember { mutableStateOf<String?>(null) }
     var actionMessage by remember { mutableStateOf<String?>(null) }
+    var reconnectUri by remember { mutableStateOf<String?>(null) }
 
     // Hoist every string out of lambdas: callbacks are not @Composable.
     val msgFolderPick = stringResource(R.string.folder_pick_hint)
+    val msgFolderReconnected = stringResource(R.string.folder_reconnected)
     val msgRescan = stringResource(R.string.rescan_started)
     val msgFoldersForgotten = stringResource(R.string.folders_forgotten)
     val msgSettingUpdated = stringResource(R.string.setting_updated)
@@ -132,6 +135,23 @@ internal fun SettingsSheet(
     val msgRecentsCleared = stringResource(R.string.recents_cleared)
     val msgCoversCleared = stringResource(R.string.covers_cleared)
     val msgReplayStarted = stringResource(R.string.replay_started)
+    val msgFolderReconnectPick = stringResource(R.string.folder_reconnect_pick)
+    val folderAccessOk = stringResource(R.string.folder_access_ok)
+    val folderAccessLost = stringResource(R.string.folder_permission_lost)
+    val reconnectLabel = stringResource(R.string.reconnect_folder)
+
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) onAddFolder(uri)
+    }
+    val reconnectPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val old = reconnectUri
+        reconnectUri = null
+        if (uri != null && old != null) {
+            actionMessage = msgFolderReconnected
+            onReconnectFolder(Uri.parse(old), uri)
+        }
+    }
+    val requestHome = rememberHomeRoleRequester(onHomeResult, onHomeFallback)
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -152,7 +172,7 @@ internal fun SettingsSheet(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
                     Text(stringResource(R.string.close), style = labelStyle(), color = Indie.Accent)
                 }
             }
@@ -186,6 +206,19 @@ internal fun SettingsSheet(
                     folderPicker.launch(null)
                 },
             )
+            state.folderRoots.forEach { root ->
+                SettingRow(
+                    title = root.label,
+                    detail = if (root.granted) folderAccessOk else folderAccessLost,
+                    actionLabel = if (root.granted) null else reconnectLabel,
+                    onAction = {
+                        reconnectUri = root.uri
+                        actionMessage = msgFolderReconnectPick
+                        reconnectPicker.launch(null)
+                    },
+                    enabled = !state.scanning,
+                )
+            }
             if (state.folderCount > 0) {
                 SettingRow(
                     title = stringResource(R.string.row_rescan),
@@ -396,12 +429,19 @@ private fun SettingRow(
         Modifier
             .fillMaxWidth()
             .then(
-                if (checked != null && enabled) {
-                    Modifier.clickable { onCheckedChange?.invoke(!checked) }
+                if (checked != null) {
+                    // One TalkBack node: the row owns the switch action, role and state.
+                    Modifier.toggleable(
+                        value = checked,
+                        enabled = enabled,
+                        role = Role.Switch,
+                        onValueChange = { onCheckedChange?.invoke(it) },
+                    )
                 } else {
                     Modifier
                 },
             )
+            .heightIn(min = 48.dp)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -416,15 +456,20 @@ private fun SettingRow(
         when {
             checked != null -> Switch(
                 checked = checked,
-                onCheckedChange = { onCheckedChange?.invoke(it) },
+                onCheckedChange = null,
                 enabled = enabled,
+                modifier = Modifier.clearAndSetSemantics {},
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Indie.Accent,
                     checkedTrackColor = Indie.AccentDeep,
                 ),
             )
 
-            actionLabel != null -> TextButton(onClick = { onAction?.invoke() }, enabled = enabled) {
+            actionLabel != null -> TextButton(
+                onClick = { onAction?.invoke() },
+                enabled = enabled,
+                modifier = Modifier.height(48.dp),
+            ) {
                 Text(
                     actionLabel,
                     style = labelStyle(),

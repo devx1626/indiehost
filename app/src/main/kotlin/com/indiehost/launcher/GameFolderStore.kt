@@ -48,6 +48,27 @@ class GameFolderStore(context: Context) {
             .apply()
     }
 
+    /**
+     * Replaces a tree after the user re-picks a folder whose grant was revoked.
+     * Adds first so a picker result that cannot be persisted does not drop the
+     * existing record.
+     */
+    fun replace(old: Uri, new: Uri): Boolean {
+        if (old == new) return add(new)
+        if (!add(new)) return false
+        remove(old)
+        return true
+    }
+
+    /** Snapshot for the UI: label and live grant state for each remembered tree. */
+    fun roots(fallbackName: String): List<FolderRoot> = all().map { uri ->
+        FolderRoot(
+            uri = uri.toString(),
+            label = folderDisplayName(uri.toString(), fallbackName),
+            granted = hasPermission(uri),
+        )
+    }.sortedBy { it.label.lowercase() }
+
     /** True when the persisted grant is still present. */
     fun hasPermission(uri: Uri): Boolean =
         appContext.contentResolver.persistedUriPermissions.any {

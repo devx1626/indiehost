@@ -11,9 +11,11 @@
 - P0/P1 of the earlier UI findings implemented: real drawer search, shared state cards,
   semantic tokens, reserved badge slots, detail focus/confirmation, WebView loading/blocked
   overlay, debug-only Compose previews.
-- Host gate green: 19 detector + 3 mapping + 7 runtime + 43 app tests; debug APK and signed
-  v0.4.0 release built.
-- Device verification still open (MT-01…MT-34 and `GameDaoTest`). No performance claims.
+- Host gate green: 19 detector + 3 mapping + 7 runtime + 52 app tests; debug APK and signed
+  v0.4.1 release built.
+- Per-root SAF reconnect: a revoked folder is named on the home screen and in Settings, with
+  a `RECONNECT` action that replaces that tree and rescans.
+- Device verification still open (MT-01…MT-45 and `GameDaoTest`). No performance claims.
 
 ## Definition of UI/UX complete
 
@@ -24,8 +26,8 @@ UI/UX work is complete when:
 3. Search is local, ranked, accent-insensitive and has a clear affordance.
 4. TalkBack focus order and ≥48 dp targets are verified for home, drawer, detail and WebView.
 5. Motion is gated on system animation scale; no blur/spring on the Helio A22.
-6. Device-less preview renders cover every state in CI.
-7. MT-01…MT-34 and `GameDaoTest` have actually run on the baseline device.
+6. Preview state coverage is host-tested; PNG rendering is blocked on this host (documented).
+7. MT-01…MT-45 and `GameDaoTest` have actually run on the baseline device.
 8. `COMPATIBILITY.md` contains no guessed numbers and is checked by a host test.
 9. Docs, spec, architecture and testing match the shipped behaviour.
 10. No hard-rule change was needed to get here.
@@ -39,7 +41,7 @@ UI/UX work is complete when:
 | [x] Add `PinItemRequest.isValid` check, re-resolve shortcut, filter `isEnabled && isPinned`, surface accept failure — `PinPolicy` pure helper + 4 host tests; manual case MT-35 still open | DroidDeck/ARK pin flow | `PinPolicy.kt`, `PinShortcutActivity.kt`, `ButterscotchShortcuts.kt` | Host test for decision logic; manual case for foreign/cancelled request |
 | [x] Add `dataExtractionRules` excluding prefs, Room DB and covers; covers excluded explicitly rather than moved | Android auto-backup docs, DroidDeck private-path model | `AndroidManifest.xml`, `res/xml/data_extraction_rules.xml` | Resource compiles with the manifest; D2D behaviour still needs a device check |
 | [x] Harden WebView: `blockNetworkLoads`, `MIXED_CONTENT_NEVER_ALLOW`, path segment/length caps, 64 MB asset cap, cache clear on destroy, per-game origin port, SVG as octet-stream | Android WebViewAssetLoader/WebSettings docs, security report | `GameWebViewActivity.kt`, `WebPaths.kt`, `SafTreeResolver.kt` | MT-36 must confirm local load still works with `blockNetworkLoads=true` |
-| Add a one-shot, TTL'd in-process launch token instead of trusting intent extras | DroidDeck `LauncherHandoff`, COSMIC one-shot handover | `MainActivity.kt`, `RpgMakerRuntimeAdapter.kt` | Pure TTL/one-shot host test |
+| [x] Add a one-shot, TTL'd in-process launch token instead of trusting intent extras | DroidDeck `LauncherHandoff`, COSMIC one-shot handover | `MainActivity.kt`, `RpgMakerRuntimeAdapter.kt` | Pure TTL/one-shot host test |
 
 ## Phase 2 — Library lifecycle and scan honesty
 
@@ -47,9 +49,9 @@ UI/UX work is complete when:
 | --- | --- | --- | --- |
 | [x] Persist scan runs with `scanId`, timestamps and counts; mark rows unavailable via `lastSeenScanId` instead of deleting (Room v2 + additive migration) — host tests assert watermark and MISSING reason; MT-39 still open | AntennaPod, DroidDeck phased scan | `library/`, `GameScanner.kt`, `MainActivity.kt` | Room/host test: removed file keeps row and pin order |
 | [x] Single-query SAF child listing instead of per-document calls | AntennaPod `FastDocumentFile` | `SafTreeResolver.kt`, `SafGameFolder.kt` | One DocumentsContract query per folder; code reviewed, provider benchmark still needs a device |
-| Duplicate detection with `duplicateOf` and canonical key; flag, never auto-delete | AntennaPod `FeedItemDuplicateGuesser` | `Game.kt`, `GameEntity.kt`, `GameScanner.kt` | Table-driven pure tests |
-| Additive migration skeleton with defaults; replace destructive migration before public release | AntennaPod `DBUpgrader`, COSMIC config versioning | `IndieHostDatabase.kt`, `GameEntity.kt` | Migration test preserves user-owned fields |
-| Per-root regrant UI: "Folder no longer available — reconnect" rather than empty library | Material Files, Android SAF docs | `GameFolderStore.kt`, `HomeUi.kt`, `strings.xml` | Manual case revoke→regrant; no duplicate roots |
+| [x] Duplicate detection with a canonical key; flag, never auto-delete | AntennaPod `FeedItemDuplicateGuesser` | `Game.kt`, `GameEntity.kt`, `GameScanner.kt` | Table-driven pure tests |
+| [x] Additive migration with defaults; destructive migration replaced before public release | AntennaPod `DBUpgrader`, COSMIC config versioning | `IndieHostDatabase.kt`, `GameEntity.kt` | Migration test preserves user-owned fields |
+| [x] Per-root regrant UI: "Folder no longer available — reconnect" rather than empty library | Material Files, Android SAF docs | `FolderRoots.kt`, `GameFolderStore.kt`, `HomeUi.kt`, `SettingsSheet.kt`, `strings.xml` | Each lost tree is named on the home screen and in Settings; `RECONNECT` replaces that tree and rescans. MT-45 |
 | [x] Progressive/cancellable scan on the worker thread; `ScanProgress` events update `scanMessage` | Cinnamon, COSMIC, DroidDeck | `GameScanner.kt`, `MainActivity.kt` | Host test asserts progress and immediate stop on cancel |
 
 ## Phase 3 — Navigation and feedback
@@ -75,20 +77,20 @@ UI/UX work is complete when:
 
 | Task | Source patterns | Files | Acceptance |
 | --- | --- | --- | --- |
-| First-run steps: welcome → home role → SAF grant → scan → pin → launch, with skip and contextual help | Bazzite Portal/preflight, Pop!_OS installer, ARK onboarding | new onboarding composable, `MainActivity.kt`, `strings.xml` | Every step has help and a Back path |
-| One settings screen with dependency-gated rows and versioned prefs | Cinnamon schema, COSMIC config, ARK settings index | new settings sheet, `IndieTheme.kt` | Hidden/disabled states tested; reversible toggles |
-| Local diagnostics/privacy screen: what is stored, retention, copy-report action, no upload | Pop!_OS support-panel, Cinnamon privacy, Bazzite `get-logs` | new screen, `strings.xml` | No serial/IMEI/paths/game titles in report |
-| Optional physical-key navigation (D-pad/Tab, Escape) | COSMIC `keyboard_nav`, Lawnchair a11y | `HomeUi.kt` | Decide first; touch-only is acceptable |
+| [x] First-run steps: welcome → home role → SAF grant → scan → pin → launch, with skip and contextual help | Bazzite Portal/preflight, Pop!_OS installer, ARK onboarding | new onboarding composable, `MainActivity.kt`, `strings.xml` | Every step has help and a Back path |
+| [x] One settings screen with dependency-gated rows and versioned prefs | Cinnamon schema, COSMIC config, ARK settings index | new settings sheet, `IndieTheme.kt` | Hidden/disabled states tested; reversible toggles |
+| [x] Local diagnostics/privacy screen: what is stored, retention, copy-report action, no upload | Pop!_OS support-panel, Cinnamon privacy, Bazzite `get-logs` | new screen, `strings.xml` | No serial/IMEI/paths/game titles in report |
+| [x] Optional physical-key navigation (D-pad/Tab, Escape) — **decided touch-only** for this launcher; Back/Escape closes the drawer and every action remains a ≥48 dp touch target | COSMIC `keyboard_nav`, Lawnchair a11y | `HomeUi.kt` | Decision recorded; revisit only with user evidence |
 
 ## Phase 6 — Verification and release hygiene
 
 | Task | Source patterns | Files | Acceptance |
 | --- | --- | --- | --- |
 | [x] Device script with PASS/FAIL/SKIP, exit codes 0/1/2, device identity, crash-buffer check and fixture cleanup on failure/interrupt | DroidDeck `device-smoke.sh` | `tools/device_checks.sh` | Script syntax and failure path verified locally; baseline run still open |
-| Dated device report template with APK SHA, method, per-run table and "Validation and limits" | DroidDeck test reports | `TESTING.md`, `docs/testing/` | No overclaiming |
+| [x] Dated device report template with APK SHA, method, per-run table and "Validation and limits" | DroidDeck test reports | `TESTING.md`, `docs/testing/` | No overclaiming |
 | [x] Machine-checked engine-route table; [ ] device tier rows still need real measurements | Bazzite `test_builder.py`, COSMIC versioning | `COMPATIBILITY.md`, `CompatibilityTest.kt` | Engine additions caught by host test |
-| [x] Release notes checked in with provenance and SHA-256; [ ] CI publish gate still to add | DroidDeck `release.yml` | `docs/releases/0.4.0.md`, CI | Publish refuses missing notes |
-| [x] CI runs all host tests, gates on `:detect` purity/tracked keys, uploads test reports and aggregates required jobs; [ ] publish gate still to add | DroidDeck CI | `.github/workflows/android.yml` | Green on PR; no sign/push without instruction |
+| [x] Release notes checked in with provenance and SHA-256; [x] CI publish gate added as a manual readiness job | DroidDeck `release.yml` | `docs/releases/0.4.0.md`, CI | Publish refuses missing notes |
+| [x] CI runs all host tests, gates on `:detect` purity/tracked keys, uploads test reports and aggregates required jobs; [x] publish gate validates notes/SHA/version but never publishes | DroidDeck CI | `.github/workflows/android.yml` | Green on PR; no sign/push without instruction |
 
 ---
 

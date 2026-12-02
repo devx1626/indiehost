@@ -100,7 +100,7 @@ The fixtures are synthetic; no real game data is used.
 ```
 
 Expected: `:detect:test` reports 19 passed, `:library:testDebugUnitTest` 3,
-`:app:testDebugUnitTest` 48 and `:runtimes:testDebugUnitTest` 7, all with 0 failures. A
+`:app:testDebugUnitTest` 52 and `:runtimes:testDebugUnitTest` 7, all with 0 failures. A
 detector failure blocks any release. `gradle test` does **not** run
 `library/src/androidTest`; that needs a device.
 
@@ -434,6 +434,40 @@ mid-scan and return.
 **Expected:** The message shows folders visited and games found; leaving stops the walk
 promptly; returning starts a fresh scan with a new run id and no duplicate rows.
 
+### MT-42 — Rotation keeps the current surface
+
+**Steps:** Open the drawer and type a search; rotate. Open a library detail row; rotate.
+Open Settings and the onboarding sheet in turn; rotate. Run a data.win check to completion,
+then rotate.
+**Expected:** The same surface is still open after rotation, the drawer query and detail row
+survive, onboarding is still on the same step, and the finished checker report is still
+shown. An in-flight checker returns empty rather than a stale spinner.
+
+### MT-44 — Transient status lines expire
+
+**Steps:** Copy the privacy report or save a cover, then watch the status line without
+touching the screen. Trigger a blocker such as tapping a row while Butterscotch is missing.
+**Expected:** The informational line clears after about eight seconds; the blocker stays
+until another action replaces it. Rotating the screen re-arms the timer instead of leaving a
+stale confirmation forever.
+
+### MT-43 — A stuck WebView page fails visibly
+
+**Steps:** Point an MV/MZ game at an `index.html` that loads but never fires a finish event
+(for example, a page blocked on a pending local resource), then wait 12 seconds.
+**Expected:** The loading overlay is replaced by the load-failure message with a close
+action; the game activity does not hang forever and does not touch the network.
+
+### MT-45 — Reconnect one revoked games folder
+
+**Steps:** Grant two games folders, scan, then revoke one tree in system settings (or clear
+its grant). Return to IndieHost and open Settings. Re-pick the revoked folder from its
+`RECONNECT` action.
+**Expected:** The home screen and Settings name only the folder that lost access; the other
+root keeps scanning. `RECONNECT` opens the folder picker, replaces that tree, rescans, and
+restores its rows without duplicating the other folder's games. Cancelling the picker leaves
+the lost-folder card in place.
+
 ---
 
 ## 4. Performance protocol
@@ -540,6 +574,10 @@ Before tagging or sideloading a build:
 - [ ] MT-39 passes for missing-row marking and recovery.
 - [ ] MT-40 passes for scan progress and cancellation.
 - [ ] MT-41 passes for capability explanations.
+- [ ] MT-42 passes for rotation state.
+- [ ] MT-43 passes for the WebView load timeout.
+- [ ] MT-44 passes for transient status expiry.
+- [ ] MT-45 passes for reconnecting one revoked folder.
 - [ ] `GameDaoTest` runs on a device when `adb` is available.
 - [ ] Cold start and resume recorded (at least once).
 - [ ] No game data in `git status` or the APK.
@@ -552,7 +590,7 @@ Before tagging or sideloading a build:
 Open an issue with:
 
 ```
-Build:            0.4.0 (versionCode 5)
+Build:            0.4.1 (versionCode 6)
 Device:           make/model
 Android:          version / API level
 RAM:

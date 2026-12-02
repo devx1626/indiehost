@@ -25,10 +25,14 @@ import android.widget.TextView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.ui.graphics.toArgb
 import androidx.webkit.WebViewAssetLoader
 import com.indiehost.detect.Engine
 import com.indiehost.library.RoomGameRepository
 import com.indiehost.runtimes.RpgMakerRuntimeAdapter
+
+/** A game that never reaches onPageFinished must not leave the loading overlay up. */
+private const val LOAD_TIMEOUT_MS = 12_000L
 
 /**
  * Offline host for RPG Maker MV/MZ games.
@@ -49,6 +53,14 @@ class GameWebViewActivity : Activity() {
     private lateinit var overlayText: TextView
     private lateinit var overlayBack: Button
     private var showingExit = false
+
+    /** True between showLoading and a terminal page result; drives the timeout. */
+    private var loadPending = false
+
+    /** Fails a page that neither finishes nor reports an error. */
+    private val loadTimeout = Runnable {
+        if (loadPending) showLoadError()
+    }
 
     @Volatile
     private var lastBlockedAt = 0L
@@ -153,9 +165,7 @@ class GameWebViewActivity : Activity() {
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            // 0x171A21 is Indie.Base; the 0xCC alpha dims it under the overlay.
-            // Kept literal because IndieTheme.kt is out of scope for this change.
-            setBackgroundColor(0xCC171A21.toInt())
+            setBackgroundColor(Indie.WebScrim.toArgb())
             addView(
                 overlayText,
                 LinearLayout.LayoutParams(
@@ -183,6 +193,9 @@ class GameWebViewActivity : Activity() {
     }
 
     private fun showLoading(message: String) {
+        loadPending = true
+        ui.removeCallbacks(loadTimeout)
+        ui.postDelayed(loadTimeout, LOAD_TIMEOUT_MS)
         webView.post {
             overlayText.text = message
             overlayBack.visibility = View.GONE
@@ -191,10 +204,14 @@ class GameWebViewActivity : Activity() {
     }
 
     private fun hideOverlay() {
+        loadPending = false
+        ui.removeCallbacks(loadTimeout)
         webView.post { overlay.visibility = View.GONE }
     }
 
     private fun showBlockedInline() {
+        loadPending = false
+        ui.removeCallbacks(loadTimeout)
         webView.post {
             overlayText.text = getString(R.string.remote_blocked)
             overlayBack.visibility = View.VISIBLE
@@ -204,6 +221,8 @@ class GameWebViewActivity : Activity() {
 
     /** Terminal load failure: release the stuck "loading" overlay with a way out. */
     private fun showLoadError() {
+        loadPending = false
+        ui.removeCallbacks(loadTimeout)
         webView.post {
             if (isFinishing || isDestroyed) return@post
             // Literal on purpose: strings.xml is owned by the parent change, so no
@@ -253,6 +272,7 @@ class GameWebViewActivity : Activity() {
             ): Boolean = blockIfRemote(request.url.toString(), expectedPort)
 
             override fun onPageFinished(view: WebView?, url: String?) {
+                loadPending = false
                 hideOverlay()
             }
 
@@ -356,6 +376,7 @@ class GameWebViewActivity : Activity() {
     }
 
     override fun onDestroy() {
+        ui.removeCallbacks(loadTimeout)
         webView.loadUrl("about:blank")
         webView.clearCache(true)
         (webView.parent as? ViewGroup)?.removeView(webView)

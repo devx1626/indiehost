@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,7 +105,11 @@ internal fun HomeScreen(
     scanMessage: String,
     showRecents: Boolean,
     showChecker: Boolean,
+    // Defaults keep the device-less previews (a separate source set) compiling.
+    detailGameId: String? = null,
+    folderRoots: List<FolderRoot> = emptyList(),
     onAddFolder: (Uri) -> Unit,
+    onReconnectFolder: (Uri, Uri) -> Unit = { _, _ -> },
     onLaunchItem: (LibraryItem) -> Unit,
     onLinkPin: (Game, String?) -> Unit,
     onPickCover: (Game, Uri) -> Unit,
@@ -116,13 +121,16 @@ internal fun HomeScreen(
     onChooseHomeApp: () -> Unit,
     onAllowUsage: () -> Unit,
     onOpenSettings: () -> Unit,
+    onSelectGame: (String?) -> Unit = {},
 ) {
     val context = LocalContext.current
 
     // Milestone 0's bytecode check stays: it is the fastest way to know whether
     // a data.win will run before importing it into Butterscotch. A data.win can
     // be hundreds of megabytes, so the copy and detection run on a worker thread.
-    var report by remember { mutableStateOf("") }
+    // The finished report survives rotation; an in-flight check has no resumable
+    // worker, so it honestly comes back empty rather than showing a stale spinner.
+    var report by rememberSaveable { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -135,16 +143,27 @@ internal fun HomeScreen(
         }, "data-win-check").start()
     }
 
+    // A re-pick replaces the tree whose grant was revoked; a plain add keeps
+    // the existing behaviour. The target survives rotation as a String.
+    var reconnectTarget by rememberSaveable { mutableStateOf<String?>(null) }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) onAddFolder(uri)
+        val target = reconnectTarget
+        reconnectTarget = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (target == null) onAddFolder(uri) else onReconnectFolder(Uri.parse(target), uri)
     }
 
     val libraryItems = remember(library, games) {
         mergeLibrary(library, games.map { LibraryPin(it.id, it.title) })
     }
+    val lostFolders = folderRoots.filter { !it.granted }
     val pinsById = remember(games) { games.associateBy { it.id } }
-    var selectedGameId by remember { mutableStateOf<String?>(null) }
-    val selected = selectedGameId?.let { id -> libraryItems.firstOrNull { it.game?.id == id } }
+    val selected = detailGameId?.let { id -> libraryItems.firstOrNull { it.game?.id == id } }
+
+    fun reconnect(root: FolderRoot) {
+        reconnectTarget = root.uri
+        folderPicker.launch(null)
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -246,6 +265,13 @@ internal fun HomeScreen(
                 }
             }
 
+            libraryItems.isEmpty() && lostFolders.isNotEmpty() -> items(
+                lostFolders,
+                key = { "lost:${it.uri}" },
+            ) { root ->
+                LostFolderCard(root = root, onReconnect = { reconnect(root) })
+            }
+
             libraryItems.isEmpty() -> item {
                 StateCard(
                     title = stringResource(R.string.library_empty),
@@ -256,23 +282,28 @@ internal fun HomeScreen(
                 )
             }
 
-            else -> items(libraryItems, key = { it.key }) { item ->
-                val pin = item.shortcutId?.let { pinsById[it] }
-                GameRow(
-                    item = item,
-                    icon = pin?.icon,
-                    cover = item.game?.id?.let { covers[it] },
-                    subtitle = librarySubtitle(item),
-                    onClick = {
-                        if (item.game != null) {
-                            selectedGameId = item.game.id
-                        } else {
-                            onLaunchItem(item)
-                        }
-                    },
-                    onPlay = { onLaunchItem(item) },
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
+            else -> {
+                items(libraryItems, key = { it.key }) { item ->
+                    val pin = item.shortcutId?.let { pinsById[it] }
+                    GameRow(
+                        item = item,
+                        icon = pin?.icon,
+                        cover = item.game?.id?.let { covers[it] },
+                        subtitle = librarySubtitle(item),
+                        onClick = {
+                            if (item.game != null) {
+                                onSelectGame(item.game.id)
+                            } else {
+                                onLaunchItem(item)
+                            }
+                        },
+                        onPlay = { onLaunchItem(item) },
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
+                items(lostFolders, key = { "lost:${it.uri}" }) { root ->
+                    LostFolderCard(root = root, onReconnect = { reconnect(root) })
+                }
             }
         }
 
@@ -361,17 +392,17 @@ internal fun HomeScreen(
             cover = game?.id?.let { covers[it] },
             linkedPinTitle = selected.shortcutId?.let { pinsById[it]?.title },
             availablePins = availablePins,
-            onDismiss = { selectedGameId = null },
+            onDismiss = { onSelectGame(null) },
             onLaunch = {
                 onLaunchItem(selected)
-                selectedGameId = null
+                onSelectGame(null)
             },
             onLink = { pinId -> game?.let { onLinkPin(it, pinId) } },
             onPickCover = { uri -> game?.let { onPickCover(it, uri) } },
             onRemoveCover = { game?.let(onRemoveCover) },
             onRemove = {
                 game?.let(onRemoveGame)
-                selectedGameId = null
+                onSelectGame(null)
             },
         )
     }
@@ -507,7 +538,7 @@ private fun HeroPanel(
             text = (item?.title ?: "IH").take(1).uppercase(),
             fontSize = 150.sp,
             fontWeight = FontWeight.Bold,
-            color = Color.White.copy(alpha = 0.05f),
+            color = Indie.GhostInk,
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
         )
 
@@ -616,10 +647,9 @@ private fun GameRow(
             Modifier
                 .size(58.dp)
                 .clip(RoundedCornerShape(4.dp))
-                // TODO: token — these two gradient stops belong in IndieTheme.
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF3C6E8F), Color(0xFF1B2838)),
+                        listOf(Indie.CoverGradientStart, Indie.CoverGradientEnd),
                     ),
                 ),
             contentAlignment = Alignment.Center,
@@ -966,6 +996,19 @@ private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScop
     )
 }
 
+/** A revoked SAF grant is per folder, so the action names the folder. */
+@Composable
+private fun LostFolderCard(root: FolderRoot, onReconnect: () -> Unit) {
+    StateCard(
+        title = stringResource(R.string.folder_access_lost_title, root.label),
+        detail = stringResource(R.string.folder_permission_lost),
+        actionLabel = stringResource(R.string.reconnect_folder),
+        onAction = onReconnect,
+        urgency = FeedbackUrgency.WARN,
+        modifier = Modifier.padding(horizontal = 20.dp),
+    )
+}
+
 /**
  * One shape for every "nothing here / still working / something failed" state:
  * a short title, an optional reason, and one next action. Reused by the drawer,
@@ -1042,7 +1085,7 @@ internal fun AppDrawer(
     onAppInfo: (LauncherApp) -> Unit,
     initialQuery: String = "",
 ) {
-    var query by remember { mutableStateOf(initialQuery) }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
 

@@ -1,7 +1,7 @@
 # IndieHost Specification
 
-> **Status:** Living document · **Version:** 1.0 · **Last updated:** 2026-11-25
-> **Applies to:** `0.4.0` (versionCode 5)
+> **Status:** Living document · **Version:** 1.0 · **Last updated:** 2026-12-01
+> **Applies to:** `0.4.1` (versionCode 6)
 > **Related:** [README](README.md) · [MILESTONE-0](MILESTONE-0.md) · [ARCHITECTURE](ARCHITECTURE.md) · [ROADMAP](ROADMAP.md) · [TESTING](TESTING.md) · [LICENSING](LICENSING.md) · [SECURITY](SECURITY.md)
 
 This document is normative. If the code and this document disagree, the code is wrong
@@ -40,7 +40,7 @@ recents and an app drawer, styled like a game client rather than a stock launche
 
 ## 2. Scope
 
-### 2.1 Current release — `0.4.0`
+### 2.1 Current release — `0.4.1`
 
 Shipped and expected to work:
 
@@ -155,7 +155,7 @@ Status values: **Implemented**, **Partial**, **Planned**, **Not started**.
 | ID | Requirement | Status |
 | --- | --- | --- |
 | FR-17 | Games are persisted across process death and launcher updates using Room, not an in-memory map. A full uninstall is restored by re-scanning the same folder; metadata is app-private and is not backed up. | Implemented (M1) |
-| FR-18 | The user can point IndieHost at a games folder (SAF tree) and scan it for supported engines. The read grant is persisted, the walk covers two levels, and a re-scan upserts by stable id without deleting rows or reporting skipped folders. | Implemented (M1) |
+| FR-18 | The user can point IndieHost at a games folder (SAF tree) and scan it for supported engines. The read grant is persisted, the walk covers two levels, and a re-scan upserts by stable id without deleting rows or reporting skipped folders. A revoked grant is named per folder with a reconnect action that replaces that tree and rescans. | Implemented (M1) |
 | FR-19 | Each game has user-visible title, engine, WAD version (when applicable) and optional user-picked cover art, downsampled to at most 512 px and stored app-private. | Implemented (M1) |
 | FR-20 | No hosted engine in M1. In M2 the RPG Maker runtime is code-complete but device-unverified; WebView DOM/localStorage stays app-private and save export is deferred until the runtime is proven on a phone. Butterscotch-owned saves remain Butterscotch's responsibility. | Deferred beyond M2 (scope change recorded in the M2 design) |
 
@@ -163,7 +163,9 @@ M1 implementation notes: `RoomGameRepository` is the persistence seam; `GameScan
 imports through the pure `GameFolder` seam with run ids, progress and cancellation; a row
 not seen by the latest scan of its tree is marked unavailable but never deleted, and
 possible duplicates are flagged rather than removed; `LibraryItem` merges scans and pins
-with an explicit link and never matches by title. Code is verified by host tests and a debug build,
+with an explicit link and never matches by title. `FolderRoots` derives a label from the
+tree URI so a revoked grant can be reconnected per root without exposing the path. Code is
+verified by host tests and a debug build,
 but the manual M1 cases (SAF grants, covers, reinstall) have not run on a device; see
 [TESTING.md](TESTING.md) §3.
 
@@ -235,7 +237,7 @@ These are not trade-offs. A change that violates one is rejected.
 | CON-04 | **No emulation.** No Wine, no x86 translation, no Windows container, no proprietary runner redistribution. |
 | CON-05 | **GameMaker support is VM-only.** A build without a `CODE` chunk is reported as blocked, never attempted. |
 | CON-06 | **The launcher works with zero games.** A missing runtime, empty library or denied usage access must leave a usable home screen, not a setup wall. |
-| CON-07 | **No third-party artwork or trademarks in shipped branding.** The palette is a generic game-client look. The public version string is `0.4.0`; the internal identifiers were renamed to `IndieTheme`/`Indie` on 2026-11-27 and no third-party product name remains in the build. |
+| CON-07 | **No third-party artwork or trademarks in shipped branding.** The palette is a generic game-client look. The public version string is `0.4.1`; the internal identifiers were renamed to `IndieTheme`/`Indie` on 2026-11-27 and no third-party product name remains in the build. |
 
 ---
 
@@ -426,13 +428,13 @@ Milestone 0 game bar. Measure with the protocol in [TESTING.md](TESTING.md).
 
 ## 13. Acceptance criteria
 
-### 13.1 `0.4.0`
+### 13.1 `0.4.1`
 
 - [ ] All 0.3.0 behaviour below still works after the library/WebView changes.
 - [ ] Scanned folders and covers survive process death and launcher updates. — MT-21…MT-27
 - [ ] MV/MZ games launch offline without `INTERNET` and no remote request succeeds. — MT-29…MT-31
 - [ ] Back/audio/rotation behave like a game; detection-only engines show a reason. — MT-32, MT-34
-- [ ] Host gate passes: 19 detector + 3 mapping + 7 runtime + 48 app tests and a debug APK.
+- [ ] Host gate passes: 19 detector + 3 mapping + 7 runtime + 52 app tests and a debug APK.
 - [ ] Installs and launches on API 24 through 34.
 - [ ] Can be selected as the home app; Home returns to it with `singleTask` behaviour.
 - [ ] Lists pinned `game-` shortcuts only while it is the home app.
