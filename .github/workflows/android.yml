@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to check (e.g. 0.4.0); must match docs/releases/<version>.md and versionName"
+        description: "Version to check (e.g. 0.4.1); must match docs/releases/<version>.md and versionName"
         required: true
         type: string
 
@@ -146,7 +146,7 @@ jobs:
 
           # Guard the path built from user input (no traversal or empty version).
           if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'; then
-            fail "version '$version' is not a valid release version (expected e.g. 0.4.0). Re-run the workflow with a valid 'version' input."
+            fail "version '$version' is not a valid release version (expected e.g. 0.4.1). Re-run the workflow with a valid 'version' input."
           fi
 
           # (a) Notes file must exist and be non-empty.
