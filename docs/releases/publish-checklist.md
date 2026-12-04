@@ -10,7 +10,7 @@ The `Android` workflow (`.github/workflows/android.yml`) has a `publish-readines
 Trigger it from the Actions tab with **Run workflow** and supply the `version` input:
 
 ```
-version: 0.4.1
+version: 0.5.0
 ```
 
 The input must be a plain version (`major.minor.patch`, with an optional `-`/`+` suffix). It
@@ -48,16 +48,16 @@ notes. Nothing here is automated.
 3. **Create and push the tag** (this is a deliberate, manual push):
 
    ```bash
-   git tag -a v0.4.1 -m 'Release 0.4.1'
-   git push origin v0.4.1
+   git tag -a v0.5.0 -m 'Release 0.5.0'
+   git push origin v0.5.0
    ```
 
 4. **Create the release** with the signed APK attached and the checked-in notes:
 
    ```bash
-   gh release create v0.4.1 path/to/signed.apk \
-     --notes-file docs/releases/0.4.1.md \
-     --title 'IndieHost 0.4.1'
+   gh release create v0.5.0 path/to/signed.apk \
+     --notes-file docs/releases/0.5.0.md \
+     --title 'IndieHost 0.5.0'
    ```
 
 5. **Verify on GitHub** that the tag points at the intended commit, the APK is attached and

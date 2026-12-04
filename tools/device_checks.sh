@@ -88,9 +88,9 @@ Environment:
   ANDROID_SERIAL   device serial when more than one device is connected
 
 Manual steps after --fixture:
-  1. In IndieHost tap ADD GAMES FOLDER and pick "IndieHostDeviceCheck".
+  1. In IndieHost open Settings -> Library, tap Add folder and pick "IndieHostDeviceCheck".
   2. Wait for the scan message, then open the row named "MVGame".
-  3. Tap PLAY and check MT-29: it loads offline, fullscreen, with no browser UI.
+  3. Tap Play and check MT-29: it loads offline, fullscreen, with no browser UI.
   4. Remove the fixture with --clean when done.
 
 Only synthetic HTML/JS written by this script is pushed. No copyrighted game
@@ -284,11 +284,11 @@ JS
   HOST_TMP=""
   CREATED_FIXTURE=1
   echo "Synthetic MV fixture pushed to $DEVICE_DIR/MVGame"
-  echo "In IndieHost: ADD GAMES FOLDER -> pick IndieHostDeviceCheck -> open MVGame -> PLAY."
+  echo "In IndieHost: Settings -> Library -> Add folder -> pick IndieHostDeviceCheck -> open MVGame -> Play."
   echo "Expected (MT-29): fullscreen load, no browser chrome, offline, no game data copied."
 
   if { adb_cmd shell pm list packages 2>/dev/null || true; } | grep -iq webview; then
-    attempt_case MT-29 "synthetic MV fixture pushed; PLAY check remains manual"
+    attempt_case MT-29 "synthetic MV fixture pushed; Play check remains manual"
   else
     skip_case MT-29 "no WebView package is installed on this device"
   fi
@@ -323,7 +323,7 @@ run_perf() {
   adb_cmd shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
   echo "=== idle memory (record PSS) ==="
   adb_cmd shell dumpsys meminfo com.indiehost.launcher | head -30
-  skip "NFR-03 drawer readiness: no instrumentation on this device; use screen recording or a temporary log (TESTING.md 4.3)"
+  skip "NFR-03 Apps readiness: no instrumentation on this device; use screen recording or a temporary log (TESTING.md 4.3)"
   echo "Copy the numbers into COMPATIBILITY.md; do not round a guess into a claim."
 }
 
