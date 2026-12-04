@@ -15,7 +15,7 @@
   compact Continue card, Library readiness groups, alphabetical Apps overlay and grouped
   Settings in graphite/amber with original vectors.
 - Host gate green: 19 detector + 3 mapping + 7 runtime + 65 app tests; debug APK and a
-  signed 0.5.0 release APK built locally (0.4.1 is the latest published build).
+  signed 0.5.0 release APK published as `v0.5.0`.
 - Per-root SAF reconnect: a revoked folder is named on Home and in Settings, with a
   `Reconnect` action that replaces that tree and rescans.
 - Device verification still open (MT-01…MT-54 and `GameDaoTest`). No performance claims.

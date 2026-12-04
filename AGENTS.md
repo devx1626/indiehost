@@ -97,8 +97,8 @@ Implemented:
 - Pinned-shortcut and SAF-scanned library in Room, one-tap launch, recents, covers, per-root
   reconnect, `data.win` checker, pin acceptance, offline MV/MZ WebView.
 - 19 host tests in `:detect`, 65 in `:app`, plus `:library` and `:runtimes` tests.
-- Debug and signed release builds; `0.5.0` is prepared locally and not published. `0.4.1`
-  is the latest published APK.
+- Debug and signed release builds; `0.5.0` is published as `v0.5.0`. `0.4.1` is the
+  previous release.
 
 Not implemented (see roadmap):
 

@@ -25,7 +25,7 @@ the test phone — a MediaTek Helio A22 with four Cortex-A53 cores and a PowerVR
 Findings, the device test procedure and what is still unmeasured are in
 [MILESTONE-0.md](MILESTONE-0.md).
 
-**Current build: `0.5.0`** (source; `0.4.1` is the latest published APK). IndieHost is a
+**Current build: `0.5.0`** — the latest published APK. IndieHost is a
 daily-usable home screen with a quiet desktop-style shell — a contextual top panel, a
 floating dock, graphite surfaces and one amber accent:
 
@@ -53,10 +53,9 @@ workstation with adb to verify them.
 
 ## Downloads
 
-The latest signed release is `0.4.1`:
-[`indiehost-0.4.1.apk`](https://github.com/devx1626/indiehost/releases/download/v0.4.1/indiehost-0.4.1.apk)
-(SHA-256 `149140d8c9f867ff3cac91dfc5dfe95ceeea2c4789706b2d855c07b676c66317`). The `0.5.0`
-APK is built locally and not published yet.
+The latest signed release is `0.5.0`:
+[`indiehost-0.5.0.apk`](https://github.com/devx1626/indiehost/releases/download/v0.5.0/indiehost-0.5.0.apk)
+(SHA-256 `daa9a5b4638f4303a061f57524bca1926c71937892ed4312937de061b61e00a6`).
 Older signed builds are on the [Releases page](https://github.com/devx1626/indiehost/releases).
 Unsigned debug APKs from CI are attached to [Actions runs](https://github.com/devx1626/indiehost/actions/workflows/android.yml)
 as the `app-debug` artifact.

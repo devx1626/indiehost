@@ -25,7 +25,7 @@
 - [x] **T9 — 0.5.0 desktop shell**: `ShellState` reducer, contextual top panel, floating
       dock, compact Continue card, Library readiness groups, alphabetical Apps overlay,
       grouped Settings, graphite/amber tokens, original vectors and amber launcher icons.
-      Host gate green; `0.5.0` signed APK prepared locally, not tagged or published.
+      Host gate green; `0.5.0` signed APK published as `v0.5.0`.
 - [x] Audit fixes: WebView lifecycle/error overlay, 48dp TextButtons, TalkBack semantics,
       scan RETRY gating, dialog focus, generation counters, capability/onboarding fixes,
       one-shot launch token, 19 audit gaps addressed (remaining P2/P3 items listed below).
