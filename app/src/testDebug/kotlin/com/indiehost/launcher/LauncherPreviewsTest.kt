@@ -23,9 +23,16 @@ class LauncherPreviewsTest {
             .toSet()
 
         val cases = previewCases.map { it.key }.toSet()
-        assertEquals(4, previewCases.size)
-        listOf("home-empty", "home-scanning", "drawer-no-matches", "drawer-loading")
-            .forEach { assertTrue("Missing preview: $it", it in cases) }
+        assertEquals(7, previewCases.size)
+        listOf(
+            "home-empty",
+            "home-populated",
+            "library-groups",
+            "library-no-matches",
+            "apps-list",
+            "apps-no-matches",
+            "settings",
+        ).forEach { assertTrue("Missing preview: $it", it in cases) }
         assertTrue(methods.isNotEmpty())
     }
 }

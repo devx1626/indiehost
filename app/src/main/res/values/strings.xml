@@ -3,36 +3,44 @@
     <string name="app_name">IndieHost</string>
 
     <!-- Shell and section labels -->
-    <string name="brand">INDIEHOST</string>
-    <string name="home">HOME</string>
-    <string name="all_apps">ALL APPS</string>
-    <string name="section_recent">RECENT</string>
-    <string name="section_library">YOUR LIBRARY</string>
-    <string name="section_tools">TOOLS</string>
+    <string name="brand">IndieHost</string>
+    <string name="home">Home</string>
+    <string name="library">Library</string>
+    <string name="apps">Apps</string>
+    <string name="section_recent">Recent</string>
+    <string name="section_library">Library</string>
+    <string name="settings_title">Settings</string>
+
+    <plurals name="apps_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
 
     <!-- Home screen -->
-    <string name="loading_apps">Reading your apps...</string>
-    <string name="usage_access_explanation">Apps you open from here will show up in this row. Allow usage access to also see everything you opened outside IndieHost.</string>
-    <string name="allow_usage">ALLOW USAGE ACCESS</string>
+    <string name="continue_playing">Continue playing</string>
+    <string name="view_all">View all</string>
+    <string name="open_library">Open library</string>
+    <string name="manage_folders">Manage folders</string>
+    <string name="loading_apps">Reading your apps…</string>
+    <string name="usage_access_explanation">Apps you open from here show up in this row. Allow usage access to also see everything you opened outside IndieHost.</string>
+    <string name="allow_usage">Allow usage access</string>
     <string name="no_recent">Nothing opened recently.</string>
     <string name="not_home">Set IndieHost as your home app to list the games you have in Butterscotch.</string>
-    <string name="choose_home">CHOOSE HOME APP</string>
-    <string name="no_games">No games yet. Scan a games folder below, or pin a game in Butterscotch with \"Add Shortcut to Home Screen\".</string>
-    <string name="runner_label">BUTTERSCOTCH</string>
-    <string name="runner_name">Butterscotch</string>
-    <string name="check_datawin">CHECK DATA.WIN</string>
-    <string name="checking">CHECKING...</string>
-    <string name="reading_datawin">Reading data.win...</string>
-
-    <!-- Hero and library rows -->
-    <string name="play_next">PLAY NEXT</string>
-    <string name="get_started">GET STARTED</string>
+    <string name="choose_home">Choose home app</string>
+    <string name="no_games">No games yet. Scan a folder, or pin a game in Butterscotch with \"Add Shortcut to Home Screen\".</string>
     <string name="library_empty">Your library is empty</string>
     <string name="make_home">Make it your home screen</string>
     <string name="hint_pin">Scan a folder or pin a game in Butterscotch.</string>
     <string name="hint_home_access">Home access is what lets IndieHost list your games.</string>
-    <string name="play">PLAY</string>
-    <string name="game_installed">GameMaker - installed</string>
+    <string name="play">Play</string>
+    <string name="game_installed">GameMaker · installed</string>
+
+    <!-- Library screen -->
+    <string name="search_library">Search library</string>
+    <string name="ready_to_play">Ready to play</string>
+    <string name="needs_setup">Needs setup</string>
+    <string name="unavailable">Unavailable</string>
+    <string name="no_library_matches">No library match for \"%1$s\".</string>
 
     <!-- Library rows and detail panel -->
     <string name="game_engine">Engine: %1$s</string>
@@ -40,46 +48,51 @@
     <string name="game_location">Location: %1$s</string>
     <string name="pin_needed">Pin this game in Butterscotch, then link the pin here.</string>
     <string name="runtime_m2">Needs a scanned folder before it can run.</string>
-    <string name="runtime_m3">Detected - runtime undecided (M3).</string>
+    <string name="runtime_m3">Detected · runtime undecided (M3).</string>
     <string name="detector_blocked">Blocked: %1$s</string>
-    <string name="pin_needed_short">PIN NEEDED</string>
-    <string name="runtime_m2_short">M2</string>
-    <string name="runtime_m3_short">M3</string>
-    <string name="renpy_not_hosted">Detected - Ren\'Py ships a per-game Android APK. Install it to play.</string>
-    <string name="love_not_hosted">Detected - LÖVE\'s Android player can open this .love file; handoff is not wired up yet.</string>
-    <string name="scummvm_not_hosted">Detected - open it in ScummVM after adding the folder there.</string>
-    <string name="not_hosted_short">NOT HOSTED</string>
+    <string name="pin_needed_short">Pin needed</string>
+    <string name="runtime_m2_short">Needs folder</string>
+    <string name="runtime_m3_short">Runtime M3</string>
+    <string name="renpy_not_hosted">Detected · Ren\'Py ships a per-game Android APK. Install it to play.</string>
+    <string name="love_not_hosted">Detected · LÖVE\'s Android player can open this .love file; handoff is not wired up yet.</string>
+    <string name="scummvm_not_hosted">Detected · open it in ScummVM after adding the folder there.</string>
+    <string name="not_hosted_short">Not hosted</string>
     <string name="game_missing">Not found in the last scan. Re-pick the folder to restore it.</string>
-    <string name="missing_short">MISSING</string>
+    <string name="missing_short">Missing</string>
     <string name="game_duplicate">Possible duplicate of another scanned game. Nothing was deleted.</string>
-    <string name="duplicate_short">DUPLICATE</string>
-    <string name="blocked_short">BLOCKED</string>
-    <string name="close">CLOSE</string>
-    <string name="remove">REMOVE</string>
+    <string name="duplicate_short">Duplicate</string>
+    <string name="blocked_short">Blocked</string>
+    <string name="close">Close</string>
+    <string name="remove">Remove</string>
     <string name="remove_confirm">Remove this game from the library? The game folder is not touched.</string>
-    <string name="confirm">CONFIRM</string>
-    <string name="cancel">CANCEL</string>
+    <string name="confirm">Confirm</string>
+    <string name="cancel">Cancel</string>
     <string name="link_pin_hint">Link the Butterscotch pin for this game:</string>
     <string name="pin_linked">Linked pin: %1$s</string>
-    <string name="unlink">UNLINK</string>
+    <string name="unlink">Unlink</string>
     <string name="no_pins_to_link">No unlinked Butterscotch pins. Pin the game in Butterscotch first.</string>
-    <string name="choose_cover">CHOOSE COVER</string>
-    <string name="replace_cover">REPLACE COVER</string>
-    <string name="remove_cover">REMOVE COVER</string>
+    <string name="choose_cover">Choose cover</string>
+    <string name="replace_cover">Replace cover</string>
+    <string name="remove_cover">Remove cover</string>
     <string name="cover_saved">Cover updated.</string>
     <string name="cover_failed">That image could not be used as a cover.</string>
     <string name="removed_game">Removed from the library. The game folder was not touched.</string>
 
-    <!-- App drawer -->
+    <!-- Apps overlay -->
     <string name="search_apps">Search apps</string>
-    <string name="clear_search">CLEAR</string>
+    <string name="clear_search">Clear</string>
     <string name="search_hint">Try a different name, or clear the search.</string>
     <string name="recents_privacy">Kept on this device for up to 3 days. Nothing is uploaded.</string>
-    <string name="retry">RETRY</string>
+    <string name="retry">Retry</string>
     <string name="no_apps">No apps found.</string>
     <string name="no_app_matches">No app matches \"%1$s\".</string>
 
     <!-- data.win checker -->
+    <string name="row_check_datawin">Check a data.win file</string>
+    <string name="check_datawin_hint">Inspect a GameMaker file before importing it.</string>
+    <string name="choose_file">Choose file</string>
+    <string name="checking">Checking…</string>
+    <string name="reading_datawin">Reading data.win…</string>
     <string name="check_open_failed">Could not open that file. Pick another copy.</string>
     <string name="check_failed">Could not check that file. Pick another copy.</string>
     <string name="check_engine">Engine: %1$s</string>
@@ -91,19 +104,19 @@
     <string name="no">no</string>
 
     <!-- Folder scan -->
-    <string name="add_folder">ADD GAMES FOLDER</string>
-    <string name="scanning_folders">Scanning folders...</string>
-    <string name="scan_progress">Scanned %1$d folders, found %2$d games...</string>
+    <string name="add_folder">Add folder</string>
+    <string name="scanning_folders">Scanning folders…</string>
+    <string name="scan_progress">Scanned %1$d folders, found %2$d games…</string>
     <string name="scan_result">Imported %1$d games.</string>
     <string name="scan_result_skipped">Imported %1$d games; %2$d folders skipped.</string>
     <string name="folder_not_remembered">This folder cannot be remembered. Pick another folder.</string>
     <string name="folder_unnamed">Games folder</string>
-    <string name="folder_access_lost_title">%1$s is not available</string>
+    <string name="folder_access_lost_title">%1$s is unavailable</string>
     <string name="folder_permission_lost">Access to this folder was revoked. Reconnect it to rescan.</string>
     <string name="folder_access_ok">Access granted</string>
-    <string name="reconnect_folder">RECONNECT</string>
+    <string name="reconnect_folder">Reconnect</string>
     <string name="folder_reconnect_pick">Pick the same folder again to restore access.</string>
-    <string name="folder_reconnected">Folder reconnected. Rescanning...</string>
+    <string name="folder_reconnected">Folder reconnected. Rescanning…</string>
     <string name="scan_failed">Could not save the scanned games.</string>
 
     <!-- Offline RPG Maker runtime -->
@@ -113,13 +126,13 @@
     <string name="web_no_access">Access to the games folder was revoked. Pick the folder again.</string>
     <string name="web_missing_files">No index.html and core JavaScript were found in this folder.</string>
     <string name="web_cannot_start">Cannot start game</string>
-    <string name="web_loading">Loading game...</string>
+    <string name="web_loading">Loading game…</string>
     <string name="web_load_failed">The game could not be loaded.</string>
-    <string name="back_to_library">BACK TO LIBRARY</string>
+    <string name="back_to_library">Back to library</string>
     <string name="remote_blocked">Network requests are blocked. This game needs no internet.</string>
     <string name="leave_game">Leave the game?</string>
-    <string name="leave">LEAVE</string>
-    <string name="resume">RESUME</string>
+    <string name="leave">Leave</string>
+    <string name="resume">Resume</string>
 
     <!-- Status messages -->
     <string name="runner_not_installed">Butterscotch is not installed\n%1$s</string>
@@ -133,38 +146,36 @@
     <string name="capability_webview_folder">WebView or a scanned games folder is unavailable.</string>
     <string name="capability_no_runtime">This engine has no runtime.</string>
 
-    <!-- Settings sheet -->
-    <string name="open_settings">SETTINGS</string>
-    <string name="settings_title">Settings</string>
-    <string name="group_library">LIBRARY</string>
-    <string name="group_system">SYSTEM</string>
-    <string name="group_privacy">PRIVACY</string>
+    <!-- Settings -->
+    <string name="group_library">Library</string>
+    <string name="group_system">System</string>
+    <string name="group_privacy">Privacy</string>
+    <string name="group_about">About</string>
 
     <string name="row_games_folders">Games folders</string>
     <string name="folders_none">No folder granted yet</string>
-    <string name="folders_count">Granted: %1$d</string>
-    <string name="row_add_folder">ADD FOLDER</string>
+    <string name="folders_count">%1$d granted</string>
+    <string name="row_add_folder">Add folder</string>
     <string name="row_rescan">Rescan folders</string>
     <string name="rescan_hint">Looks for games in the folders you granted.</string>
     <string name="row_forget_folders">Forget all folders</string>
-    <string name="row_forget">FORGET</string>
+    <string name="row_forget">Forget</string>
     <string name="forget_confirm">Forget all games folders? Games and covers stay in your library; only the access is released.</string>
     <string name="row_show_recents">Show recent apps</string>
     <string name="show_recents_hint">The row at the top of the home screen.</string>
-    <string name="row_show_checker">Show data.win checker</string>
-    <string name="show_checker_hint">The local file-inspection tool under Tools.</string>
 
     <string name="row_home_app">Home app</string>
     <string name="home_active">Active</string>
     <string name="home_inactive">Not set</string>
-    <string name="row_choose_home">SET AS HOME APP</string>
+    <string name="row_choose_home">Set as home app</string>
     <string name="row_usage_access">Usage access</string>
     <string name="usage_on">Granted</string>
     <string name="usage_off">Not granted</string>
     <string name="row_runner">Butterscotch</string>
+    <string name="runner_name">Butterscotch</string>
     <string name="runner_installed">Installed</string>
     <string name="runner_missing">Not installed</string>
-    <string name="row_open_runner">OPEN</string>
+    <string name="row_open_runner">Open</string>
     <string name="row_reduced_motion">Reduced motion</string>
     <string name="reduced_motion_on">On (follows system setting)</string>
     <string name="reduced_motion_off">Off (follows system setting)</string>
@@ -177,19 +188,21 @@
     <string name="privacy_scans_yes">A local scan record is kept for diagnostics.</string>
     <string name="privacy_scans_no">No local scan record yet.</string>
     <string name="row_copy_report">Copy privacy report</string>
-    <string name="row_copy">COPY</string>
+    <string name="row_copy">Copy</string>
     <string name="row_clear_recents">Clear recent apps</string>
     <string name="row_clear_covers">Remove all covers</string>
-    <string name="row_clear">CLEAR</string>
+    <string name="row_clear">Clear</string>
+    <string name="row_version">Version</string>
+    <string name="about_text">A local-only home for your indie games. No account, no network, no upload.</string>
     <string name="row_replay_setup">Replay setup</string>
-    <string name="row_replay">REPLAY</string>
+    <string name="row_replay">Replay</string>
 
     <!-- Settings feedback and two-step confirmations -->
     <string name="clear_recents_confirm">Clear the recent apps list? Only this device list is removed.</string>
     <string name="clear_covers_confirm">Remove all cover images? Game files and pins are not touched.</string>
     <string name="replay_confirm">Replay first-run setup? Your games and folder grants stay as they are.</string>
     <string name="folder_pick_hint">Choose a folder to grant access.</string>
-    <string name="rescan_started">Rescanning your folders...</string>
+    <string name="rescan_started">Rescanning your folders…</string>
     <string name="folders_forgotten">Folder access removed. Your library is unchanged.</string>
     <string name="setting_updated">Setting updated.</string>
     <string name="home_status_refreshed">Home app status refreshed.</string>
@@ -218,24 +231,24 @@
     <string name="report_footer">No device identifiers, file paths or game titles are included.</string>
 
     <!-- First-run onboarding -->
-    <string name="onboard_step">STEP %1$d OF 5</string>
+    <string name="onboard_step">Step %1$d of 5</string>
     <string name="welcome_title">Welcome to IndieHost</string>
     <string name="welcome_help">A quiet home for your indie games. Everything stays on this device, with no account and no upload.</string>
-    <string name="welcome_action">GET STARTED</string>
+    <string name="get_started">Get started</string>
     <string name="home_title">Make it your home</string>
     <string name="home_help">Set IndieHost as your home app. That is what lets it list the games you pin in Butterscotch. Press Home to come back here.</string>
-    <string name="home_action">SET AS HOME APP</string>
+    <string name="home_action">Set as home app</string>
     <string name="folder_title">Add a games folder</string>
     <string name="folder_help">Pick the folder that holds your games. IndieHost remembers only the access grant, not the game files.</string>
-    <string name="folder_action">GRANT GAMES FOLDER</string>
+    <string name="folder_action">Grant games folder</string>
     <string name="scan_title">Scan your games</string>
     <string name="scan_help">Scan the folder once to add your games to the library. You can add more folders later in Settings.</string>
-    <string name="scan_action">SCAN NOW</string>
+    <string name="scan_action">Scan now</string>
     <string name="pin_title">Pin a game</string>
     <string name="pin_help">In Butterscotch, choose \"Add Shortcut to Home Screen\" on a game. The pin will show up here.</string>
-    <string name="pin_action">OPEN BUTTERSCOTCH</string>
+    <string name="pin_action">Open Butterscotch</string>
     <string name="pin_missing_runner">Butterscotch is not installed. Install it, pin a game, then come back.</string>
-    <string name="pin_done">FINISH</string>
-    <string name="back">BACK</string>
-    <string name="skip">SKIP</string>
+    <string name="pin_done">Finish</string>
+    <string name="back">Back</string>
+    <string name="skip">Skip</string>
 </resources>

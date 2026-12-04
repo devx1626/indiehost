@@ -24,10 +24,6 @@ internal class LauncherPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_SHOW_RECENTS, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_RECENTS, value).apply()
 
-    var showDataWinChecker: Boolean
-        get() = prefs.getBoolean(KEY_SHOW_CHECKER, true)
-        set(value) = prefs.edit().putBoolean(KEY_SHOW_CHECKER, value).apply()
-
     /** True once onboarding was finished or skipped; setup then stays out of the way. */
     var onboardingDone: Boolean
         get() = prefs.getBoolean(KEY_ONBOARDING_DONE, false)
@@ -47,7 +43,6 @@ internal class LauncherPrefs(context: Context) {
         if (schemaVersion < VERSION) {
             val editor = prefs.edit().putInt(KEY_SCHEMA, VERSION)
             if (!prefs.contains(KEY_SHOW_RECENTS)) editor.putBoolean(KEY_SHOW_RECENTS, true)
-            if (!prefs.contains(KEY_SHOW_CHECKER)) editor.putBoolean(KEY_SHOW_CHECKER, true)
             if (!prefs.contains(KEY_ONBOARDING_DONE)) editor.putBoolean(KEY_ONBOARDING_DONE, false)
             if (!prefs.contains(KEY_WELCOME_SEEN)) editor.putBoolean(KEY_WELCOME_SEEN, false)
             if (!prefs.contains(KEY_SCAN_COMPLETED)) editor.putBoolean(KEY_SCAN_COMPLETED, false)
@@ -60,7 +55,6 @@ internal class LauncherPrefs(context: Context) {
         const val PREFS = "indiehost.settings"
         const val KEY_SCHEMA = "schema_version"
         const val KEY_SHOW_RECENTS = "show_recents"
-        const val KEY_SHOW_CHECKER = "show_datawin_checker"
         const val KEY_ONBOARDING_DONE = "onboarding_done"
         const val KEY_WELCOME_SEEN = "welcome_seen"
         const val KEY_SCAN_COMPLETED = "scan_completed"

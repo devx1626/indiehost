@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,10 +48,10 @@ private const val RECENTS_KEY_LAUNCHES = "launches"
 /**
  * The home app.
  *
- * Two screens: [HomeScreen] with recents and the pinned games, and [AppDrawer]
- * with everything installed. Both are built from system data, [InstalledApps]
- * and Butterscotch's pinned shortcuts, so the launcher holds no state of its
- * own beyond which of the two screens is showing.
+ * One shell with Home, Library, Apps and Settings. [ShellState] owns the current
+ * screen, the Apps overlay and the detail dialog; the screens are built from
+ * system data, [InstalledApps] and Butterscotch's pinned shortcuts, so the
+ * launcher holds no state of its own beyond that shell state.
  */
 class MainActivity : ComponentActivity() {
 
@@ -82,19 +83,14 @@ class MainActivity : ComponentActivity() {
     private var usageAccess by mutableStateOf(false)
     private var loadingApps by mutableStateOf(true)
 
-    private var drawerOpen by mutableStateOf(false)
+    private var shell by mutableStateOf(ShellState())
     private var status by mutableStateOf("")
     private var uiReady by mutableStateOf(false)
 
     private var showRecents by mutableStateOf(true)
-    private var showChecker by mutableStateOf(true)
     private var homeRoleActive by mutableStateOf(false)
-    private var settingsOpen by mutableStateOf(false)
     private var onboardingOpen by mutableStateOf(false)
     private var onboardingStep by mutableStateOf(OnboardingStep.WELCOME)
-
-    /** Open library detail row. Owned here so Home-as-intent can close it too. */
-    private var detailGameId by mutableStateOf<String?>(null)
 
     @Volatile
     private var appsLoaded = false
@@ -118,7 +114,6 @@ class MainActivity : ComponentActivity() {
         prefs = LauncherPrefs(this)
         refreshFolderRoots()
         showRecents = prefs.showRecents
-        showChecker = prefs.showDataWinChecker
         loadLibrary()
         refreshGames()
         homeRoleActive = isHomeRoleHeld()
@@ -129,108 +124,139 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             IndieTheme {
-                Surface(Modifier.fillMaxSize()) {
+                Surface(Modifier.fillMaxSize(), color = Indie.Base) {
                     if (!uiReady) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = Indie.Accent)
                         }
                     } else {
+                        val libraryItems = remember(library, games) {
+                            mergeLibrary(library, games.map { LibraryPin(it.id, it.title) })
+                        }
                         // Back unwinds the layers in order. On the bare home screen
                         // there is nowhere to go, which is what a home screen should do.
-                        BackHandler(enabled = onboardingOpen || settingsOpen || drawerOpen) {
+                        BackHandler(enabled = onboardingOpen || shell.canGoBack) {
                             when {
                                 onboardingOpen -> skipOnboarding()
-                                settingsOpen -> settingsOpen = false
-                                else -> drawerOpen = false
+                                else -> shell.back()?.let { shell = it }
                             }
                         }
 
-                        if (drawerOpen) {
-                        AppDrawer(
-                            apps = apps,
-                            loading = loadingApps,
-                            onClose = { drawerOpen = false },
-                            onLaunch = ::launchApp,
-                            onAppInfo = ::openAppInfo,
-                        )
-                    } else {
-                        HomeScreen(
-                            games = games,
-                            canListGames = canListGames,
-                            recents = recents,
-                            loadingApps = loadingApps,
-                            usageAccess = usageAccess,
-                            status = status,
-                            library = library,
-                            covers = covers,
-                            scanning = scanning,
-                            scanMessage = scanMessage,
-                            showRecents = showRecents,
-                            showChecker = showChecker,
-                            detailGameId = detailGameId,
-                            onSelectGame = { detailGameId = it },
-                            folderRoots = folderRoots,
-                            onAddFolder = ::addFolder,
-                            onReconnectFolder = ::reconnectFolder,
-                            onLaunchItem = ::launchItem,
-                            onLinkPin = ::linkPin,
-                            onPickCover = ::pickCover,
-                            onRemoveCover = ::removeCover,
-                            onRemoveGame = ::removeGame,
-                            onOpenDrawer = { drawerOpen = true },
-                            onLaunchApp = ::launchApp,
-                            onOpenRunner = ::openRunner,
-                            onChooseHomeApp = ::openHomeSettings,
-                            onAllowUsage = ::openUsageSettings,
-                            onOpenSettings = ::openSettings,
-                        )
-                        }
+                        Box(Modifier.fillMaxSize()) {
+                            if (shell.appsOpen) {
+                                AppsScreen(
+                                    apps = apps,
+                                    loading = loadingApps,
+                                    onBack = { shell = shell.copy(appsOpen = false) },
+                                    onLaunch = ::launchApp,
+                                    onAppInfo = ::openAppInfo,
+                                )
+                            } else {
+                                ShellScaffold(
+                                    state = shell,
+                                    onNavigate = { shell = shell.select(it) },
+                                    onOpenApps = { shell = shell.openApps() },
+                                    onBack = { shell.back()?.let { shell = it } },
+                                ) {
+                                    when (shell.screen) {
+                                        ShellScreen.HOME -> HomeScreen(
+                                            items = libraryItems,
+                                            games = games,
+                                            recents = recents,
+                                            loadingApps = loadingApps,
+                                            usageAccess = usageAccess,
+                                            status = status,
+                                            covers = covers,
+                                            scanning = scanning,
+                                            scanMessage = scanMessage,
+                                            showRecents = showRecents,
+                                            canListGames = canListGames,
+                                            onAddFolder = ::addFolder,
+                                            onLaunchItem = ::launchItem,
+                                            onOpenLibrary = {
+                                                shell = shell.select(ShellScreen.LIBRARY)
+                                            },
+                                            onSelectGame = { shell = shell.openDetail(it) },
+                                            onLaunchApp = ::launchApp,
+                                            onChooseHomeApp = ::openHomeSettings,
+                                            onAllowUsage = ::openUsageSettings,
+                                        )
 
-                        if (settingsOpen) {
-                            SettingsSheet(
-                                state = settingsSnapshot(),
-                                onDismiss = { settingsOpen = false },
-                                onAddFolder = ::addFolder,
-                                onReconnectFolder = ::reconnectFolder,
-                                onRescan = ::rescanFromSettings,
-                                onForgetFolders = ::forgetFolders,
-                                onHomeResult = ::onHomeRoleResult,
-                                onHomeFallback = ::openHomeSettings,
-                                onAllowUsage = ::openUsageSettings,
-                                onOpenRunner = { openRunner() },
-                                onToggleRecents = { enabled ->
-                                    prefs.showRecents = enabled
-                                    showRecents = enabled
-                                },
-                                onToggleChecker = { enabled ->
-                                    prefs.showDataWinChecker = enabled
-                                    showChecker = enabled
-                                },
-                                onClearRecents = ::clearRecents,
-                                onClearCovers = ::clearCovers,
-                                onCopyReport = ::copyPrivacyReport,
-                                onReplaySetup = ::replaySetup,
-                            )
-                        }
+                                        ShellScreen.LIBRARY -> LibraryScreen(
+                                            items = libraryItems,
+                                            games = games,
+                                            covers = covers,
+                                            folderRoots = folderRoots,
+                                            scanning = scanning,
+                                            scanMessage = scanMessage,
+                                            onAddFolder = ::addFolder,
+                                            onReconnectFolder = ::reconnectFolder,
+                                            onLaunchItem = ::launchItem,
+                                            onSelectGame = { shell = shell.openDetail(it) },
+                                            onOpenSettings = {
+                                                shell = shell.select(ShellScreen.SETTINGS)
+                                            },
+                                        )
 
-                        if (onboardingOpen) {
-                            OnboardingDialog(
-                                step = onboardingStep,
-                                hasLaunchable = hasLaunchableGame(),
-                                runnerInstalled = runnerInstalled(),
-                                onWelcomeContinue = {
-                                    prefs.welcomeSeen = true
-                                    recheckOnboarding()
-                                },
-                                onStepResult = ::onHomeRoleResult,
-                                onGrantFolder = ::addFolder,
-                                onScan = ::scanFolders,
-                                onOpenRunner = { openRunner() },
-                                onFinish = ::finishOnboarding,
-                                onHomeFallback = ::openHomeSettings,
-                                onSkip = ::skipOnboarding,
-                                onBack = { onboardingStep = onboardingStep.previous() ?: onboardingStep },
+                                        ShellScreen.SETTINGS -> SettingsScreen(
+                                            state = settingsSnapshot(),
+                                            onAddFolder = ::addFolder,
+                                            onReconnectFolder = ::reconnectFolder,
+                                            onRescan = ::rescanFromSettings,
+                                            onForgetFolders = ::forgetFolders,
+                                            onHomeResult = ::onHomeRoleResult,
+                                            onHomeFallback = ::openHomeSettings,
+                                            onAllowUsage = ::openUsageSettings,
+                                            onOpenRunner = { openRunner() },
+                                            onToggleRecents = { enabled ->
+                                                prefs.showRecents = enabled
+                                                showRecents = enabled
+                                            },
+                                            onClearRecents = ::clearRecents,
+                                            onClearCovers = ::clearCovers,
+                                            onCopyReport = ::copyPrivacyReport,
+                                            onReplaySetup = ::replaySetup,
+                                        )
+                                    }
+                                }
+                            }
+
+                            GameDetailHost(
+                                items = libraryItems,
+                                games = games,
+                                library = library,
+                                covers = covers,
+                                detailGameId = shell.detailGameId,
+                                onDismiss = { shell = shell.copy(detailGameId = null) },
+                                onLaunchItem = ::launchItem,
+                                onLinkPin = ::linkPin,
+                                onPickCover = ::pickCover,
+                                onRemoveCover = ::removeCover,
+                                onRemoveGame = ::removeGame,
                             )
+
+                            if (onboardingOpen) {
+                                OnboardingDialog(
+                                    step = onboardingStep,
+                                    hasLaunchable = hasLaunchableGame(),
+                                    runnerInstalled = runnerInstalled(),
+                                    onWelcomeContinue = {
+                                        prefs.welcomeSeen = true
+                                        recheckOnboarding()
+                                    },
+                                    onStepResult = ::onHomeRoleResult,
+                                    onGrantFolder = ::addFolder,
+                                    onScan = ::scanFolders,
+                                    onOpenRunner = { openRunner() },
+                                    onFinish = ::finishOnboarding,
+                                    onHomeFallback = ::openHomeSettings,
+                                    onSkip = ::skipOnboarding,
+                                    onBack = {
+                                        onboardingStep =
+                                            onboardingStep.previous() ?: onboardingStep
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -242,31 +268,33 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         // Pressing Home while already here returns to the home screen.
-        drawerOpen = false
-        settingsOpen = false
+        shell = shell.homeKey()
         onboardingOpen = false
-        detailGameId = null
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(KEY_DRAWER, drawerOpen)
-        outState.putBoolean(KEY_SETTINGS, settingsOpen)
+        outState.putString(KEY_SCREEN, shell.screen.name)
+        outState.putBoolean(KEY_APPS, shell.appsOpen)
+        outState.putString(KEY_DETAIL_GAME, shell.detailGameId)
+        outState.putString(KEY_SETTINGS_RETURN, shell.settingsReturn.name)
         outState.putBoolean(KEY_ONBOARDING, onboardingOpen)
         outState.putString(KEY_ONBOARDING_STEP, onboardingStep.name)
-        outState.putString(KEY_DETAIL_GAME, detailGameId)
         outState.putString(KEY_STATUS, status)
     }
 
-    /** Rotation must not drop the user out of a sheet, dialog or onboarding step. */
+    /** Rotation must not drop the user out of a screen, dialog or onboarding step. */
     private fun restoreUiState(state: Bundle) {
-        drawerOpen = state.getBoolean(KEY_DRAWER, drawerOpen)
-        settingsOpen = state.getBoolean(KEY_SETTINGS, settingsOpen)
+        shell = ShellState.restore(
+            screen = state.getString(KEY_SCREEN),
+            appsOpen = state.getBoolean(KEY_APPS, false),
+            detailGameId = state.getString(KEY_DETAIL_GAME),
+            settingsReturn = state.getString(KEY_SETTINGS_RETURN),
+        )
         onboardingOpen = state.getBoolean(KEY_ONBOARDING, onboardingOpen)
         state.getString(KEY_ONBOARDING_STEP)?.let { name ->
             OnboardingStep.entries.firstOrNull { it.name == name }?.let { onboardingStep = it }
         }
-        detailGameId = state.getString(KEY_DETAIL_GAME)
         // Re-run through showStatus so an informational line re-arms its TTL.
         state.getString(KEY_STATUS)?.takeIf { it.isNotBlank() }?.let(::showStatus)
     }
@@ -456,7 +484,7 @@ class MainActivity : ComponentActivity() {
         games = if (canListGames) runtime.shortcuts(this) else emptyList()
     }
 
-    /** Reads the drawer list off the main thread; labels and icons are expensive. */
+    /** Reads the Apps list off the main thread; labels and icons are expensive. */
     private fun loadApps() {
         if (loading || appsLoaded) return
         loading = true
@@ -622,7 +650,7 @@ class MainActivity : ComponentActivity() {
         Recents.record(this, app.packageName)
         showStatus(
             if (InstalledApps.launch(this, app)) {
-                drawerOpen = false
+                shell = shell.copy(appsOpen = false)
                 ""
             } else {
                 getString(R.string.could_not_open, app.label)
@@ -654,10 +682,6 @@ class MainActivity : ComponentActivity() {
     }
 
     // --- settings, local diagnostics and first-run setup --------------------
-
-    private fun openSettings() {
-        settingsOpen = true
-    }
 
     private fun isHomeRoleHeld(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -695,6 +719,7 @@ class MainActivity : ComponentActivity() {
         folderCount = folderStore.all().size,
         folderRoots = folderRoots,
         scanning = scanning,
+        scanMessage = scanMessage,
         isHome = homeRoleActive,
         usageAccess = usageAccess,
         runnerInstalled = runnerInstalled(),
@@ -704,11 +729,11 @@ class MainActivity : ComponentActivity() {
         libraryCount = library.size,
         scansRecorded = prefs.scanCompleted,
         showRecents = showRecents,
-        showDataWinChecker = showChecker,
     )
 
     private fun rescanFromSettings() {
-        settingsOpen = false
+        // Stay in Settings: the row turns into its own progress state, and the
+        // user does not lose the screen they were reading.
         scanFolders()
     }
 
@@ -814,7 +839,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun replaySetup() {
-        settingsOpen = false
+        shell = shell.homeKey()
         prefs.onboardingDone = false
         prefs.welcomeSeen = false
         onboardingStep = OnboardingStep.WELCOME
@@ -838,8 +863,9 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val STATUS_TTL_MS = 8_000L
-        const val KEY_DRAWER = "ui.drawer"
-        const val KEY_SETTINGS = "ui.settings"
+        const val KEY_SCREEN = "ui.screen"
+        const val KEY_APPS = "ui.apps"
+        const val KEY_SETTINGS_RETURN = "ui.settings.return"
         const val KEY_ONBOARDING = "ui.onboarding"
         const val KEY_ONBOARDING_STEP = "ui.onboarding.step"
         const val KEY_DETAIL_GAME = "ui.detail.game"

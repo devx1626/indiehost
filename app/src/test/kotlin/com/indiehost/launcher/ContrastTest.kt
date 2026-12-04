@@ -13,19 +13,32 @@ class ContrastTest {
     }
 
     @Test
-    fun `primary text clears the contrast floor on every surface`() {
-        val surfaces = listOf(Indie.Base, Indie.Panel, Indie.Card, Indie.CardRaised)
+    fun `primary and secondary text clear the contrast floor on every surface`() {
+        val surfaces = listOf(Indie.Base, Indie.Surface, Indie.Raised, Indie.High)
         for (surface in surfaces) {
-            assertTrue("Text on surface $surface", Contrast.ratio(Indie.Text, surface) >= MIN)
-            assertTrue("Bright on surface $surface", Contrast.ratio(Indie.TextBright, surface) >= MIN)
-            assertTrue("Muted on surface $surface", Contrast.ratio(Indie.TextMuted, surface) >= MIN)
+            assertTrue("Text on $surface", Contrast.ratio(Indie.Text, surface) >= MIN)
+            assertTrue("Secondary on $surface", Contrast.ratio(Indie.TextSecondary, surface) >= MIN)
+            assertTrue("Muted on $surface", Contrast.ratio(Indie.TextMuted, surface) >= MIN)
         }
     }
 
     @Test
     fun `accent and button ink clear the contrast floor`() {
-        assertTrue(Contrast.ratio(Indie.Accent, Indie.Card) >= MIN)
+        val surfaces = listOf(Indie.Base, Indie.Surface, Indie.Raised, Indie.High)
+        for (surface in surfaces) {
+            assertTrue("Accent on $surface", Contrast.ratio(Indie.Accent, surface) >= MIN)
+        }
         assertTrue(Contrast.ratio(Indie.OnAccent, Indie.Accent) >= MIN)
+    }
+
+    @Test
+    fun `status colours stay readable on every surface`() {
+        val surfaces = listOf(Indie.Base, Indie.Surface, Indie.Raised, Indie.High)
+        for (surface in surfaces) {
+            assertTrue("Success on $surface", Contrast.ratio(Indie.Success, surface) >= MIN)
+            assertTrue("Warning on $surface", Contrast.ratio(Indie.Warning, surface) >= MIN)
+            assertTrue("Error on $surface", Contrast.ratio(Indie.Error, surface) >= MIN)
+        }
     }
 
     private companion object {

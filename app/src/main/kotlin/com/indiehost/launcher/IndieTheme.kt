@@ -1,113 +1,177 @@
 package com.indiehost.launcher
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Game-client palette: the near-black blue of the chrome, the lighter blue of a
- * library panel, and the pale cyan it uses for links and buttons.
+ * Graphite and amber. The palette is deliberately quiet: the library art and
+ * app icons should be the only saturated things on screen.
  *
- * This is only a look. It contains no third-party artwork, logos or fonts.
+ * These are original values. No third-party artwork, logo, font or theme file
+ * is used, and the launcher still makes no network call.
  */
 internal object Indie {
-    /** Client chrome / page background. */
-    val Base = Color(0xFF171A21)
+    /** Window and top-panel background. */
+    val Base = Color(0xFF0F1113)
 
-    /** Library panel background. */
-    val Panel = Color(0xFF1B2838)
+    /** Default card and dock background. */
+    val Surface = Color(0xFF16191C)
 
-    /** Cards sitting on a panel. */
-    val Card = Color(0xFF16202D)
-    val CardRaised = Color(0xFF22344A)
+    /** A card that sits on [Surface]. */
+    val Raised = Color(0xFF1D2125)
 
-    /** 1dp card outline. */
-    val Edge = Color(0xFF2A3F5A)
+    /** Hovered / selected rows and the strongest neutral surface. */
+    val High = Color(0xFF252A2F)
 
-    /** Bright link / highlight blue. */
-    val Accent = Color(0xFF66C0F4)
+    /** 1dp outlines and dividers. */
+    val Hairline = Color(0xFF2C3238)
 
-    /** Button blue, darker so white-on-blue stays readable. */
-    val AccentDeep = Color(0xFF2A6C93)
+    /** Primary ink. */
+    val Text = Color(0xFFE7EAED)
 
-    val Text = Color(0xFFC6D4DF)
-    val TextBright = Color(0xFFF2F7FB)
-    /** Muted text; lifted slightly so it stays ≥4.5:1 on CardRaised too. */
-    val TextMuted = Color(0xFF939CA5)
-    val Green = Color(0xFFA4D007)
-    val Warning = Color(0xFFE0A458)
+    /** Supporting copy. */
+    val TextSecondary = Color(0xFFA8AFB8)
+
+    /** Captions and disabled-looking metadata; still ≥4.5:1 on [High]. */
+    val TextMuted = Color(0xFF8E96A0)
+
+    /** Selection, links and the primary action. */
+    val Accent = Color(0xFFF2A65A)
+
+    /** A low-saturation amber wash for selected rows and badges. */
+    val AccentWash = Color(0x1FF2A65A)
 
     /** Ink used on [Accent]; kept here so buttons do not hardcode it. */
-    val OnAccent = Color(0xFF0B1219)
+    val OnAccent = Color(0xFF1A1206)
+
+    val Success = Color(0xFF84D6B0)
+    val Warning = Color(0xFFE8C468)
+    val Error = Color(0xFFEF8F8F)
+
+    /** Fallback art gradient when a game has no cover. */
+    val CoverGradientStart = Color(0xFF3B3328)
+    val CoverGradientEnd = Color(0xFF1D2125)
+
+    /** Dim scrim behind the WebView's loading / failure overlay. */
+    val WebScrim = Color(0xCC0F1113)
 
     /** Disabled content derived from the palette instead of a magic alpha. */
-    fun disabled(color: Color = Text): Color = color.copy(alpha = 0.5f)
-
-    val HeroGradient = Brush.linearGradient(
-        listOf(Color(0xFF2A475E), Color(0xFF1B2838), Color(0xFF171A21)),
-    )
-
-    /** Oversized ghost initial in the hero; the old literal was white at 5%. */
-    val GhostInk = Color.White.copy(alpha = 0.05f)
-
-    /** Cover placeholder gradient stops. */
-    val CoverGradientStart = Color(0xFF3C6E8F)
-    val CoverGradientEnd = Color(0xFF1B2838)
-
-    /** Dim scrim behind the WebView's loading / failure overlay (Base at 80%). */
-    val WebScrim = Color(0xCC171A21)
+    fun disabled(color: Color = Text): Color = color.copy(alpha = 0.45f)
 }
+
+internal val PanelShape = RoundedCornerShape(12.dp)
+internal val CardShape = RoundedCornerShape(10.dp)
+internal val ChipShape = RoundedCornerShape(8.dp)
+internal val ButtonShape = RoundedCornerShape(10.dp)
 
 private val indieColors = darkColorScheme(
     primary = Indie.Accent,
-    onPrimary = Color(0xFF0B1219),
-    secondary = Indie.AccentDeep,
-    onSecondary = Indie.TextBright,
+    onPrimary = Indie.OnAccent,
+    secondary = Indie.TextSecondary,
+    onSecondary = Indie.Base,
     background = Indie.Base,
     onBackground = Indie.Text,
-    surface = Indie.Panel,
+    surface = Indie.Surface,
     onSurface = Indie.Text,
-    surfaceVariant = Indie.CardRaised,
-    onSurfaceVariant = Indie.TextMuted,
-    outline = Indie.Edge,
-    error = Color(0xFFE06C6C),
+    surfaceVariant = Indie.Raised,
+    onSurfaceVariant = Indie.TextSecondary,
+    outline = Indie.Hairline,
+    error = Indie.Error,
+    onError = Indie.Base,
 )
 
 private val indieTypography = Typography().run {
     copy(
-        headlineSmall = TextStyle(
-            fontSize = 22.sp,
+        headlineMedium = TextStyle(
+            fontSize = 26.sp,
+            lineHeight = 32.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.4.sp,
-            color = Indie.TextBright,
+            color = Indie.Text,
+        ),
+        headlineSmall = TextStyle(
+            fontSize = 20.sp,
+            lineHeight = 26.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Indie.Text,
         ),
         titleLarge = TextStyle(
-            fontSize = 19.sp,
+            fontSize = 20.sp,
+            lineHeight = 26.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.2.sp,
-            color = Indie.TextBright,
+            color = Indie.Text,
         ),
         titleMedium = TextStyle(
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Indie.TextBright,
+            fontSize = 16.sp,
+            lineHeight = 22.sp,
+            fontWeight = FontWeight.Medium,
+            color = Indie.Text,
         ),
-        bodyLarge = TextStyle(fontSize = 15.sp, color = Indie.Text),
-        bodyMedium = TextStyle(fontSize = 14.sp, color = Indie.Text),
-        bodySmall = TextStyle(fontSize = 12.sp, color = Indie.TextMuted),
-        labelMedium = TextStyle(fontSize = 12.sp, color = Indie.Text),
+        titleSmall = TextStyle(
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Medium,
+            color = Indie.Text,
+        ),
+        bodyLarge = TextStyle(
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
+            color = Indie.Text,
+        ),
+        bodyMedium = TextStyle(
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = Indie.TextSecondary,
+        ),
+        bodySmall = TextStyle(
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = Indie.TextMuted,
+        ),
+        labelLarge = TextStyle(
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Medium,
+            color = Indie.Text,
+        ),
+        labelMedium = TextStyle(
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.Medium,
+            color = Indie.TextSecondary,
+        ),
+        labelSmall = TextStyle(
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = Indie.TextMuted,
+        ),
     )
 }
 
+private val indieShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = ChipShape,
+    medium = CardShape,
+    large = PanelShape,
+    extraLarge = RoundedCornerShape(16.dp),
+)
+
 @Composable
 internal fun IndieTheme(content: @Composable () -> Unit) {
-    // Deliberately dark-only: the launcher is meant to feel like one client, and
-    // a light variant would fight the pinned game artwork and icons.
-    MaterialTheme(colorScheme = indieColors, typography = indieTypography, content = content)
+    // Dark only: a light variant would fight the pinned game artwork and icons.
+    MaterialTheme(
+        colorScheme = indieColors,
+        typography = indieTypography,
+        shapes = indieShapes,
+        content = content,
+    )
 }

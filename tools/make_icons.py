@@ -11,10 +11,10 @@ from PIL import Image, ImageDraw
 import os
 
 ART = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "res")
-BG = (27, 40, 56)
-ACCENT = (102, 192, 244)
-LIGHT = (242, 247, 251)
-PALE = (198, 212, 223)
+BG = (22, 25, 28)
+ACCENT = (242, 166, 90)
+LIGHT = (231, 234, 237)
+PALE = (242, 166, 90)
 
 DENSITIES = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 
@@ -45,7 +45,7 @@ def render(px, round_shape=False):
     r = 0.255 * s
     stroke = 0.062 * s
 
-    # Steam first, so the ring sits in front of it.
+    # Curls first, so the ring sits in front of them.
     pr = 0.20 * r
     d.ellipse([cx + 0.80 * r - pr, cy - 1.02 * r - pr, cx + 0.80 * r + pr, cy - 1.02 * r + pr],
               fill=ACCENT + (140,))

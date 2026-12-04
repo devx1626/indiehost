@@ -153,9 +153,9 @@ class GameWebViewActivity : Activity() {
 
         overlayText = TextView(this).apply {
             textSize = 16f
-            // Near-white ink stands in for Indie.TextBright: this screen uses plain
-            // Android Views, and IndieTheme.kt is out of scope for this change.
-            setTextColor(resources.getColor(android.R.color.white, null))
+            // This screen uses plain Android Views, so it reads the same token the
+            // Compose surfaces use instead of a framework white.
+            setTextColor(Indie.Text.toArgb())
             gravity = Gravity.CENTER
         }
         overlayBack = Button(this).apply {

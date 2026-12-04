@@ -49,7 +49,7 @@ internal enum class OnboardingStep(
     val helpRes: Int,
     val actionRes: Int,
 ) {
-    WELCOME(R.string.welcome_title, R.string.welcome_help, R.string.welcome_action),
+    WELCOME(R.string.welcome_title, R.string.welcome_help, R.string.get_started),
     HOME(R.string.home_title, R.string.home_help, R.string.home_action),
     FOLDER(R.string.folder_title, R.string.folder_help, R.string.folder_action),
     SCAN(R.string.scan_title, R.string.scan_help, R.string.scan_action),
@@ -133,14 +133,14 @@ internal fun OnboardingDialog(
             Modifier
                 .fillMaxWidth()
                 .clip(PanelShape)
-                .background(Indie.Panel)
-                .border(1.dp, Indie.Edge, PanelShape)
+                .background(Indie.Surface)
+                .border(1.dp, Indie.Hairline, PanelShape)
                 .verticalScroll(rememberScrollState())
-                .padding(18.dp),
+                .padding(20.dp),
         ) {
             Text(
                 stringResource(R.string.onboard_step, step.ordinal + 1),
-                style = labelStyle(),
+                style = MaterialTheme.typography.labelMedium,
                 color = Indie.Accent,
             )
             Spacer(Modifier.height(8.dp))
