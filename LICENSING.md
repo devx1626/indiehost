@@ -93,7 +93,7 @@ user-supplied folder without that, it is out of scope.
 | JUnit 4 | EPL-1.0 | Host tests |
 | Python Pillow | HPND | Icon generation only (not shipped) |
 | Butterscotch | AGPL-3.0 | Separate app; not linked or shipped |
-| Agent skills (`.opencode/skills/`) | MIT / Apache-2.0 | Development-time instructions; not shipped |
+| Agent skills (`.opencode/skills/`) | MIT / Apache-2.0 / CC-BY-4.0 | Development-time instructions; not shipped |
 
 If a dependency is added, record it here with its licence. Do not add a dependency whose
 licence is incompatible with the launcher's chosen licence.
@@ -112,6 +112,8 @@ compiled into or shipped with the APK. Every skill directory keeps its upstream 
 | [anthropics/skills](https://github.com/anthropics/skills) | Apache-2.0 | `frontend-design`, `skill-creator` |
 | [bergside/awesome-design-skills](https://github.com/bergside/awesome-design-skills) | MIT | `material`, `design-styles` catalog |
 | [mxyhi/ok-skills](https://github.com/mxyhi/ok-skills) | Apache-2.0 / MIT | 9 architecture and research skills |
+| [heydamir/unslop](https://github.com/heydamir/unslop) | CC-BY-4.0 | `unslop` (Compose adaptation; attribution in the skill folder) |
+| IndieHost project | MIT | `indiehost-ui` (original) |
 
 The full provenance, commit pins and update procedure are in
 [.opencode/SKILLS.md](.opencode/SKILLS.md). Only skills with a clear upstream licence were
@@ -122,11 +124,14 @@ vendored. The skills are advice, not project policy; [AGENTS.md](AGENTS.md) and
 
 ## 5. Branding and the palette
 
-The UI palette is a generic dark game-client look. It contains no third-party artwork,
+The UI palette is an original graphite/amber system. It contains no third-party artwork,
 logos or fonts, and it makes no network calls.
 
-- The public version string is `0.4.1`: no third-party product name appears in the APK
+- The public version string is `0.5.0`: no third-party product name appears in the APK
   metadata, UI or artwork.
+- The desktop-shell conventions were studied from Cinnamon and COSMIC, but no upstream
+  code, palette value, icon, font or theme asset was copied. See
+  [docs/research/desktop-shell-2026-12-03.md](docs/research/desktop-shell-2026-12-03.md).
 - The old internal `SteamTheme`/`Steam` identifiers were renamed to `IndieTheme`/`Indie`
   on 2026-11-27 (CON-07). `STEAM`-style codenames no longer exist in the build.
 - [ADR-0005](docs/adr/0005-compose-material3.md) still describes the original Compose

@@ -4,7 +4,7 @@ This directory is the **project-local mirror** of the global OpenCode skill set 
 `~/.config/opencode/skills/`. It is committed so a fresh clone, a CI agent or another
 contributor gets the same development and design guidance without a manual install.
 
-Installed **2026-11-25**. Forty-two skills, 366 files, about 4.1 MB. These are
+Installed **2026-12-03**. Forty-four skills, 371 files, about 4.2 MB. These are
 development-time instructions only: none of this is packaged into the APK, and none of it
 changes the app's permissions or runtime dependencies.
 
@@ -18,6 +18,8 @@ changes the app's permissions or runtime dependencies.
 | [anthropics/skills](https://github.com/anthropics/skills) | `e4bb5d960d87126ff3b3a8af1a104b7db67560ba` | Apache-2.0 | `frontend-design`, `skill-creator` |
 | [bergside/awesome-design-skills](https://github.com/bergside/awesome-design-skills) | `f631a09b4fcc0166f2e2c1a8c81906ef680c57e8` | MIT | `material`, `design-styles` catalog |
 | [mxyhi/ok-skills](https://github.com/mxyhi/ok-skills) | `3ae9eb922f9db7b66a5327529afd550d78d60fb0` | Apache-2.0 / MIT | 9 architecture and research skills |
+| [heydamir/unslop](https://github.com/heydamir/unslop) | `620163eedb3529d9cd23a3994ed8d287d06f760d` | CC-BY-4.0 | `unslop`, adapted for Compose |
+| IndieHost project | current tree | MIT | `indiehost-ui` (original) |
 
 Each skill keeps its upstream `LICENSE`/`LICENSE.txt`. The repository's
 [LICENSING.md](../LICENSING.md) records the third-party notice.
@@ -50,7 +52,8 @@ builds, and `:detect` stays pure Kotlin/JVM.
 - **UX/product:** UX review, accessibility audit, happy-path/unhappy-path audits, flow
   tests, usability tests, interviews, design-system work, experiments.
 - **Design:** `frontend-design`, `material`, `design-styles` (67 styles behind one
-  catalog), `prototype`.
+  catalog), `prototype`, `unslop` (Compose adaptation of the CC-BY-4.0 method),
+  `indiehost-ui` (this project's shell, tokens and screen rules).
 
 ## Tooling gaps
 
