@@ -231,8 +231,8 @@ Useful manual checks:
 - The library is empty: is IndieHost the home app? `hasShortcutHostPermission()` is only
   true for the home app.
 - A game does not launch: is Butterscotch installed? Is the shortcut stale? Re-pin.
-- The drawer is empty: `LauncherApps.getActivityList` returned nothing; check the profile
-  and the `<queries>` declaration.
+- The Apps overlay is empty: `LauncherApps.getActivityList` returned nothing; check the
+  profile and the `<queries>` declaration.
 
 ---
 
@@ -244,10 +244,11 @@ Useful manual checks:
 | Build APK | `./gradlew :app:assembleDebug` |
 | Install | `adb install -r app/build/outputs/apk/debug/app-debug.apk` |
 | Regenerate icons | `python3 tools/make_icons.py` |
-| Check a `data.win` | In-app `CHECK DATA.WIN`, or `GameMakerWad.read` |
+| Check a `data.win` | In-app Settings → Library → `Check a data.win file`, or `GameMakerWad.read` |
 | Add an engine | §5 above |
 | Change the palette | `IndieTheme.kt` (and `themes.xml` for the window background) |
-| Change the home layout | `HomeUi.kt` |
+| Change the shell | `Shell.kt`, `ShellState.kt` |
+| Change the home layout | `HomeScreen.kt` |
 | Change app/recents sources | `InstalledApps.kt`, `Recents.kt` |
 
 ---

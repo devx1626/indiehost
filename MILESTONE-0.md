@@ -121,8 +121,8 @@ adb push data.win /sdcard/Download/data.win
 
 Then on the phone:
 
-1. Open **IndieHost**, tap **CHECK DATA.WIN**, choose the file from Download. Read the
-   line "WAD / bytecode version: N".
+1. Open **IndieHost**, open Settings → Library and tap **Check a data.win file**, choose the
+   file from Download. Read the line "WAD / bytecode version: N".
    - If it says **Blocked / no CODE chunk**, your copy is YYC and no bytecode runner can
      run it. Stop there and tell me — we'd need a VM copy of the game.
 2. Open **Butterscotch** and import the same `data.win` through its own file picker.

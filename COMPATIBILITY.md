@@ -53,7 +53,7 @@ failure. Only the maintainer assigns tiers here, after device evidence exists.
 - **degraded → supported:** every applicable MT case passes (MT-01…MT-06 and
   MT-14/MT-15 on the baseline, the engine's launch case above, and the cases listed in
   [TESTING.md](TESTING.md) §6); a `SKIP` is allowed only with a stated reason in `Notes`.
-  The cold-start median of three runs, warm resume, drawer readiness and idle PSS are
+  The cold-start median of three runs, warm resume, Apps readiness and idle PSS are
   recorded and within [spec.md](spec.md) §11; walk/battle fps and audio meet NFR-04.
   The device identity and the exact APK SHA-256 in the row match the build tested.
 - **any tier → unsupported:** a hard gate is reproducible with the same evidence, or the
@@ -96,7 +96,7 @@ An `unmeasured` cell means "not measured" even when the rest of the row has evid
 - [ ] Five GameMaker VM titles spanning WAD 8–17 on the baseline device.
 - [ ] At least one MV title and one MZ title launched from a scanned SAF folder.
 - [ ] A Ren'Py, LÖVE and ScummVM row marked "detected, not hosted" with the ADR link.
-- [ ] Cold start, warm resume and drawer readiness recorded on the baseline.
+- [ ] Cold start, warm resume and Apps readiness recorded on the baseline.
 - [ ] Idle PSS and a 15-minute battery/thermal note.
 
 On a workstation with a connected phone, `tools/device_checks.sh --perf` prints the raw
@@ -134,7 +134,7 @@ MT cases:          <IDs + PASS/FAIL/SKIP + reason for each SKIP>
   TotalTime <unmeasured> ms           (budget <= 300 ms, NFR-02)
 === idle memory (record PSS) ===
   PSS <unmeasured> MB                 (budget <= 120 MB, spec section 11)
-=== drawer readiness (separate method; TESTING.md 4.3) ===
+=== Apps readiness (separate method; TESTING.md 4.3) ===
   <unmeasured> ms                     (budget <= 1.5 s for ~100 apps, NFR-03)
 === game fps / audio (separate method; TESTING.md 4.5) ===
   walk <unmeasured> fps, battle <unmeasured> fps, audio <unmeasured>

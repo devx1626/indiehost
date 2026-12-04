@@ -1,12 +1,13 @@
 # Testing
 
-> **Status:** Living document · **Last updated:** 2026-11-27
+> **Status:** Living document · **Last updated:** 2026-12-03
 > **Related:** [spec.md](spec.md) · [PREREQUISITES](PREREQUISITES.md) · [ARCHITECTURE](ARCHITECTURE.md) · [ROADMAP](ROADMAP.md)
 
 IndieHost has host-side JVM tests for the detector, the Room mapping, the SAF scanner,
-library merging and cover sizing, plus a manual device protocol for everything that
-depends on Android's launcher, shortcut and SAF APIs. One instrumented DAO test exists but
-has never run in this environment (`adb` is broken here); do not report it as passing.
+library merging, cover sizing and the shell's pure navigation/grouping rules, plus a
+manual device protocol for everything that depends on Android's launcher, shortcut and SAF
+APIs. One instrumented DAO test exists but has never run in this environment (`adb` is
+broken here); do not report it as passing.
 
 ---
 
@@ -16,11 +17,11 @@ has never run in this environment (`adb` is broken here); do not report it as pa
 | --- | --- | --- | --- |
 | JVM unit tests (`:detect`) | `GameMakerWad` parsing, `EngineDetector` fingerprints, blockers | JUnit 4 | **19 tests**, passing |
 | JVM unit tests (`:library`) | `Game` ↔ `GameEntity` mapping, enum fallback | JUnit 4 | **3 tests**, passing |
-| JVM unit tests (`:app`) | SAF scan/progress, merge/duplicates, covers, WebView paths/origins, search, capabilities, feedback, contrast, motion, previews, compatibility, launch handoff | JUnit 4 | **48 tests**, passing |
+| JVM unit tests (`:app`) | SAF scan/progress, merge/duplicates, covers, WebView paths/origins, search, shell navigation, library grouping, Apps sections, capabilities, feedback, contrast, motion, previews, compatibility, launch handoff | JUnit 4 | **65 tests**, passing |
 | JVM unit tests (`:runtimes`) | Adapter registry, WebView action constants, pin policy | JUnit 4 | **7 tests**, passing |
 | Instrumented tests | Room DAO round trip | AndroidX Test | 1 test written (`GameDaoTest`), **not run here**; run via `tools/device_checks.sh --dao` |
-| Manual device tests | Home role, pin, scan, covers, launch, recents, drawer, permissions | Human + adb | Required per release; script and synthetic fixture provided; cases not yet run |
-| Performance | Startup, resume, drawer, fps, memory | adb + screen recording | Protocol below; not yet measured |
+| Manual device tests | Shell, Home/Library/Apps/Settings, home role, pin, scan, covers, launch, recents, permissions | Human + adb | Required per release; script and synthetic fixture provided; cases not yet run |
+| Performance | Startup, resume, Apps, fps, memory | adb + screen recording | Protocol below; not yet measured |
 
 ### 1.1 Existing JVM coverage
 
@@ -54,20 +55,25 @@ maps unknown engine names to `UNKNOWN`, and keeps optional fields null.
 
 `.app` host tests:
 
-- `GameScannerTest` (5): imports GameMaker and MV, ignores unknown folders, keeps stable
+- `GameScannerTest` (6): imports GameMaker and MV, ignores unknown folders, keeps stable
   ids/covers/pin links across re-scans, stops at two levels, and reports an unreadable
   folder with a reason.
-- `LibraryMergeTest` (7): pins first, linked pin hidden, missing pin, MV/MZ and M3
+- `LibraryMergeTest` (10): pins first, linked pin hidden, missing pin, MV/MZ and M3
   statuses, blocker precedence, pin-only rows.
+- `FolderRootsTest` (4): root add/replace/remove rules and stable root ids.
 - `CoverStoreTest` (4): subsampling bounds, already-small images, tall images, stable
   hashed file names.
-- `WebPathsTest` (4): both RPG Maker entry layouts, local-origin allowlist, traversal and
+- `WebPathsTest` (5): both RPG Maker entry layouts, local-origin allowlist, traversal and
   percent-escape rejection, MIME map.
-- `AppSearchTest` (4): case-insensitive label/package matching, accent folding, empty query
+- `AppSearchTest` (5): case-insensitive label/package matching, accent folding, empty query
   and non-matching queries.
-- `ContrastTest` (3): every text token against all four surfaces, plus accent/button ink.
+- `AppSectionsTest` (3): A–Z sections, ranked search order, empty results.
+- `LibraryGroupingTest` (3): reason → readiness group, section order, search filtering.
+- `ShellStateTest` (6): dock selection, Apps overlay, detail, Settings return and the
+  Home-key reset.
+- `ContrastTest` (4): every text token against all four surfaces, plus accent/button ink.
 - `MotionTest` (2): zero/negative animator scale disables decorative motion.
-- `LauncherPreviewsTest` (1, debug): the four key state previews still exist.
+- `LauncherPreviewsTest` (1, debug): the seven shell/screen preview keys still exist.
 - `CompatibilityTest` (1): every `Engine` value has a documented route.
 - `LaunchHandoffTest` (5): one-shot token, wrong token, TTL expiry and clear.
 - `CapabilityPolicyTest` (3): launch gating for GameMaker and RPG Maker engines.
@@ -100,7 +106,7 @@ The fixtures are synthetic; no real game data is used.
 ```
 
 Expected: `:detect:test` reports 19 passed, `:library:testDebugUnitTest` 3,
-`:app:testDebugUnitTest` 52 and `:runtimes:testDebugUnitTest` 7, all with 0 failures. A
+`:app:testDebugUnitTest` 65 and `:runtimes:testDebugUnitTest` 7, all with 0 failures. A
 detector failure blocks any release. `gradle test` does **not** run
 `library/src/androidTest`; that needs a device.
 
@@ -111,12 +117,13 @@ top-level functions.
 ### 2.2 Device-less UI previews
 
 `app/src/debug/kotlin/com/indiehost/launcher/LauncherPreviews.kt` has Compose previews for
-the empty library, a scanning state with a blocked game, an app drawer with no search
-matches, and the drawer loading state. Open them in Android Studio's preview pane to inspect
-the shared state cards, reserved badge slots and search affordances without a device. They
-are debug-only and are not part of the shipped APK. `LauncherPreviewsTest` (host) checks that
-all four state previews still exist. Robolectric PNG rendering is deferred until the offline
-`android-all-instrumented` jar story is settled; it is not a substitute for MT-37.
+the shell and its main states: `home-empty`, `home-populated`, `library-groups`,
+`library-no-matches`, `apps-list`, `apps-no-matches` and `settings`. Open them in Android
+Studio's preview pane to inspect the dock, top panel, Continue card, readiness groups,
+letter sections and Settings rows without a device. They are debug-only and are not part of
+the shipped APK. `LauncherPreviewsTest` (host) checks that all seven keys still exist.
+Robolectric PNG rendering is deferred until the offline `android-all-instrumented` jar
+story is settled; it is not a substitute for MT-46…MT-54.
 
 ### 2.1 Running the device checks from a workstation
 
@@ -143,9 +150,9 @@ tools/device_checks.sh --clean    # remove only /sdcard/IndieHostDeviceCheck
 
 `--fixture` writes a tiny **synthetic** MV layout (`index.html` plus a two-line
 `rpg_core.js`) generated by the script itself. It is test data, not a game; it is never
-committed or packaged. After `--all`, pick `IndieHostDeviceCheck` with `ADD GAMES FOLDER`,
-open `MVGame`, tap `PLAY`, and check MT-29. MT-30 needs a legal MZ game and cannot use the
-fixture. If the installed app uses a different signing key, use `--replace` — it uninstalls
+committed or packaged. After `--all`, pick `IndieHostDeviceCheck` with `Add folder` in
+Settings → Library, open `MVGame`, tap `Play`, and check MT-29. MT-30 needs a legal MZ game
+and cannot use the fixture. If the installed app uses a different signing key, use `--replace` — it uninstalls
 the app and drops its pins, so only do that on a test device.
 
 Record the results in [COMPATIBILITY.md](COMPATIBILITY.md); leave a cell `unmeasured` when
@@ -161,50 +168,51 @@ cases with `adb uninstall com.indiehost.launcher` (this also drops IndieHost's p
 ### MT-01 — Fresh install, not the home app
 
 **Precondition:** IndieHost installed, stock launcher still active.
-**Steps:** Open IndieHost from the app drawer.
-**Expected:** Hero says "Make it your home screen"; library shows the setup panel with
-`CHOOSE HOME APP`; no crash; recents either explains usage access or shows local launches.
+**Steps:** Open IndieHost from the stock launcher's app list.
+**Expected:** The Continue card says "Make it your home screen" with `Choose home app`; the
+library preview shows the same setup action; no crash; recents either explains usage access
+or shows local launches.
 
 ### MT-02 — Become the home app
 
-**Steps:** Tap `CHOOSE HOME APP` → select IndieHost → press Home.
-**Expected:** IndieHost is the home screen; the setup panel is replaced by the empty-library
-panel (or pinned games); pressing Home again returns without a reload.
+**Steps:** Tap `Choose home app` → select IndieHost → press Home.
+**Expected:** IndieHost is the home screen; the Continue card is replaced by the
+empty-library state (or the first game); pressing Home again returns without a reload.
 
 ### MT-03 — Empty library
 
 **Precondition:** IndieHost is home; no games pinned.
-**Expected:** Hero says "Your library is empty"; the library explains Butterscotch's
-"Add Shortcut to Home Screen" flow; no error.
+**Expected:** The Continue card says "Your library is empty" with `Add folder`; the library
+preview explains Butterscotch's "Add Shortcut to Home Screen" flow; no error.
 
 ### MT-04 — Pin a game
 
 **Precondition:** Butterscotch installed; a VM game imported; IndieHost is home.
 **Steps:** In Butterscotch, open the game's settings → Add Shortcut to Home Screen → accept.
-**Expected:** The translucent pin activity flashes and finishes; the game appears in
-IndieHost's library after returning with its shortcut icon (or a letter tile if the system
-supplies none); `adb logcat -s IndieHostPin` shows `Pinned game-…`.
+**Expected:** The translucent pin activity flashes and finishes; the game appears in the
+Home library preview and the Library after returning with its shortcut icon (or a letter
+tile if the system supplies none); `adb logcat -s IndieHostPin` shows `Pinned game-…`.
 **Failure hints:** If the pin belongs to another launcher, re-pin with IndieHost active.
 
 ### MT-05 — Launch a game
 
-**Steps:** Tap the game tile or `PLAY`.
+**Steps:** Tap the game row or `Play`.
 **Expected:** Butterscotch's game activity opens; IndieHost is not in the foreground; Back
 from the game returns to IndieHost; no game data is copied into IndieHost's storage.
 
 ### MT-06 — Missing runtime
 
 **Precondition:** Butterscotch uninstalled.
-**Steps:** Tap `BUTTERSCOTCH`, or tap a stale game tile.
-**Expected:** A status panel explains that Butterscotch is not installed and shows the Play
-Store URL; no crash.
+**Steps:** Tap the Butterscotch row in Settings → Library, or tap a stale game row.
+**Expected:** A status message explains that Butterscotch is not installed and shows the
+Play Store URL; no crash.
 
 ### MT-07 — Usage access denied
 
 **Precondition:** IndieHost is home; usage access not granted.
 **Steps:** Launch one or two apps from IndieHost; return Home.
 **Expected:** The recents row shows those apps, newest first; an explanation and
-`ALLOW USAGE ACCESS` button are visible when the row is empty.
+`Allow usage access` button are visible when the row is empty.
 
 ### MT-08 — Usage access granted
 
@@ -217,35 +225,40 @@ launched apps still appear.
 **Steps:** Revoke usage access while IndieHost is backgrounded; return Home.
 **Expected:** No crash; the row falls back to local launches; the explanation returns.
 
-### MT-10 — Drawer and search
+### MT-10 — Apps and search
 
-**Steps:** Tap `ALL APPS`; type part of an app name; clear; long-press a tile.
-**Expected:** The grid lists launchable apps (one per package, no IndieHost); search is
-case-insensitive and matches label or package; long-press opens the system app-info page;
-`HOME` and Back close the drawer.
+**Steps:** Tap `Apps` in the dock; type part of an app name; clear; long-press a row.
+**Expected:** The alphabetical list shows launchable apps (one per package, no IndieHost);
+with an empty query, A–Z sections are visible; search is case- and accent-insensitive and
+matches label or package; long-press opens the system app-info page; the back arrow and
+Back close the overlay and return to the previous screen.
 
 ### MT-11 — Back behaviour
 
-**Steps:** On the home screen, press Back; open the drawer, press Back.
-**Expected:** On home, nothing happens (the launcher does not exit); in the drawer, it
-closes.
+**Steps:** On Home, press Back. Open Apps and press Back. Open Settings, then press Back.
+Open a library detail row, then press Back.
+**Expected:** On Home nothing happens (the launcher does not exit); Apps closes to the
+previous screen; Settings returns to the screen it was opened from; the detail dialog closes
+first.
 
 ### MT-12 — Home key while inside IndieHost
 
-**Steps:** Open the drawer; press Home.
-**Expected:** The drawer closes and the home screen is shown (`onNewIntent` path).
+**Steps:** Open Apps; press Home. Open Settings; press Home.
+**Expected:** Every overlay closes, the detail dialog is dismissed and Home is shown
+(`onNewIntent` path).
 
 ### MT-13 — Process death / rotation
 
 **Steps:** Rotate the device; kill the app with `adb shell am force-stop
 com.indiehost.launcher`; reopen.
-**Expected:** No crash; state reloads from system data; the drawer starts closed; pins are
-still listed.
+**Expected:** No crash; rotation keeps the current screen, overlay and dialog; a cold start
+returns to Home with Apps closed; pins are still listed.
 
 ### MT-14 — Check a valid VM `data.win`
 
-**Steps:** `CHECK DATA.WIN` → pick a VM build (Undertale 1.08 / WAD 16).
-**Expected:** The button reads `CHECKING...`, the UI stays responsive, then the report says
+**Steps:** Settings → Library → `Check a data.win file` → pick a VM build (Undertale 1.08 /
+WAD 16).
+**Expected:** The row reads `Checking…`, the UI stays responsive, then the report says
 GameMaker (VM), runnable yes, WAD 16, no blocker.
 
 ### MT-15 — Check a YYC/GMRT build
@@ -256,19 +269,20 @@ GameMaker (VM), runnable yes, WAD 16, no blocker.
 ### MT-16 — Large file
 
 **Steps:** Pick a very large `data.win` (hundreds of MB).
-**Expected:** The button reads `CHECKING...` and the screen still scrolls while the file is
+**Expected:** The row reads `Checking…` and the screen still scrolls while the file is
 copied and checked; the report appears when done. No ANR, and `cacheDir/import` is empty
 afterwards. Record the file size and elapsed time.
 
 ### MT-17 — Another launcher takes home
 
-**Steps:** Set the stock launcher as home; open IndieHost from the drawer.
-**Expected:** Library shows the setup panel again; no stale games; no crash. Set IndieHost
-back and confirm games return (re-pin if the system dropped them).
+**Steps:** Set the stock launcher as home; open IndieHost from its app list.
+**Expected:** The Continue card and library preview return to the setup state; no stale
+games; no crash. Set IndieHost back and confirm games return (re-pin if the system dropped
+them).
 
 ### MT-18 — Stale shortcut / uninstalled game
 
-**Steps:** Uninstall Butterscotch while a game tile exists; tap the tile.
+**Steps:** Uninstall Butterscotch while a game row exists; tap the row.
 **Expected:** A clear status message; no crash. Reinstall and re-pin to recover.
 
 ### MT-19 — Pin request from an unrelated app
@@ -281,19 +295,20 @@ non-`game-` shortcut from Butterscotch.
 ### MT-20 — Dark theme and system bars
 
 **Steps:** Cold start on a device with a light system theme.
-**Expected:** No white flash; status/navigation bars are `#171A21`; text remains readable.
+**Expected:** No white flash; status/navigation bars are `#0F1113`; text remains readable.
 
 ### MT-21 — Scan a games folder
 
 **Precondition:** A legally owned games folder on the device; IndieHost is home.
-**Steps:** `ADD GAMES FOLDER` → pick the parent folder; wait for the scan message.
+**Steps:** Settings → Library → `Add folder` → pick the parent folder; wait for the scan
+message.
 **Expected:** The message reports imported games and skipped folders; GameMaker and MV/MZ
 folders appear as rows; unknown folders are ignored; `www/` and `game/` internals do not
 appear as separate games. No game file is copied into IndieHost storage.
 
 ### MT-22 — Re-scan is stable
 
-**Steps:** Re-open `ADD GAMES FOLDER` and pick the same tree; compare rows and covers.
+**Steps:** Re-open `Add folder` and pick the same tree; compare rows and covers.
 **Expected:** No duplicates; `addedAt`, covers and pin links survive; a folder removed from
 the tree is still listed (the scan upserts and never auto-deletes).
 
@@ -301,20 +316,20 @@ the tree is still listed (the scan upserts and never auto-deletes).
 
 **Precondition:** A GameMaker VM scan without a pin, and the same game pinned in
 Butterscotch.
-**Steps:** Open the scanned row → link its Butterscotch pin → tap `PLAY`.
-**Expected:** The row becomes launchable, the duplicate pin tile disappears, and `PLAY`
-starts Butterscotch's own activity. Unlink returns it to `PIN NEEDED`.
+**Steps:** Open the scanned row → link its Butterscotch pin → tap `Play`.
+**Expected:** The row becomes launchable, the duplicate pin row disappears, and `Play`
+starts Butterscotch's own activity. Unlink returns it to `Pin needed`.
 
 ### MT-24 — Detected but not launchable
 
 **Steps:** Scan a folder containing an MV/MZ game and a YYC/YYC-shaped game; open each row.
 **Expected:** MV/MZ shows the M2 message, other engines the M3 message, and a YYC/no-`CODE`
-game shows its detector blocker with `PLAY` disabled. No crash or silent launch.
+game shows its detector blocker with `Play` disabled. No crash or silent launch.
 
 ### MT-25 — Cover art
 
-**Steps:** Open a scanned row → `CHOOSE COVER` → pick a large image (≥ 2000 px) → close and
-reopen IndieHost → `REPLACE COVER` → `REMOVE COVER`.
+**Steps:** Open a scanned row → `Choose cover` → pick a large image (≥ 2000 px) → close and
+reopen IndieHost → `Replace cover` → `Remove cover`.
 **Expected:** The row shows the cover after restart; the stored WebP is at most 512 px on
 its longest edge; replace and remove take effect; no full-resolution image is kept.
 
@@ -334,14 +349,14 @@ until the same folder is re-scanned, at which point rows return without touching
 
 ### MT-28 — Remove is metadata-only
 
-**Steps:** Open a scanned row → `REMOVE` → verify the folder on disk.
+**Steps:** Open a scanned row → `Remove` → verify the folder on disk.
 **Expected:** The row and its stored cover disappear from IndieHost; the game folder and all
 game files remain untouched.
 
 ### MT-29 — Launch an MV game offline
 
 **Precondition:** A legally owned RPG Maker MV game in a scanned folder; airplane mode on.
-**Steps:** Tap its row → `PLAY`; repeat with a root-layout game (`index.html` beside `js/`).
+**Steps:** Tap its row → `Play`; repeat with a root-layout game (`index.html` beside `js/`).
 **Expected:** The game loads fullscreen with no browser chrome; art and sound work; both
 folder layouts launch. No copy of the game appears in app storage. **This is the check that
 closes ADR-0007's open question about HTTPS interception without `INTERNET`.**
@@ -375,8 +390,8 @@ library rows remain intact.
 ### MT-34 — Detected but not hosted engines
 
 **Steps:** Scan folders containing a Ren'Py, a LÖVE and a ScummVM game; open each row.
-**Expected:** All three appear with a `NOT HOSTED` badge and an engine-specific reason;
-`PLAY` is disabled or shows the explanation; no attempt is made to start an unverified
+**Expected:** All three appear with a `Not hosted` badge and an engine-specific reason;
+`Play` is disabled or shows the explanation; no attempt is made to start an unverified
 runtime.
 
 ### MT-35 — Invalid or foreign pin requests
@@ -397,9 +412,9 @@ If local loads break, revisit the hardening flags before any release.
 
 ### MT-37 — TalkBack and reduced motion
 
-**Steps:** With TalkBack on, traverse home → recents → library row → detail dialog → drawer;
-open detail and confirm the Play/link/Remove actions are announced. Enable "Remove animations"
-in system accessibility settings and reopen the app.
+**Steps:** With TalkBack on, traverse Home → recents → library row → detail dialog → Apps
+overlay → Settings; open detail and confirm the Play/link/Remove actions are announced.
+Enable "Remove animations" in system accessibility settings and reopen the app.
 **Expected:** Every interactive item has a spoken name; decorative marks and letter
 placeholders are not announced; focus reaches state-card actions; no animation runs when the
 system motion scale is 0; all touch targets are at least 48 dp.
@@ -416,7 +431,7 @@ trade-off until a sanitising policy exists. Both games still load offline.
 
 **Steps:** Scan a folder, remove one game folder from disk, re-scan the same tree, then put
 the folder back and re-scan again.
-**Expected:** The missing row shows `MISSING` with a re-pick hint; its cover, pin link and
+**Expected:** The missing row shows `Missing` with a re-pick hint; its cover, pin link and
 added time are intact. After the folder returns, the same row becomes launchable again with
 no duplicate.
 
@@ -436,12 +451,13 @@ promptly; returning starts a fresh scan with a new run id and no duplicate rows.
 
 ### MT-42 — Rotation keeps the current surface
 
-**Steps:** Open the drawer and type a search; rotate. Open a library detail row; rotate.
-Open Settings and the onboarding sheet in turn; rotate. Run a data.win check to completion,
-then rotate.
-**Expected:** The same surface is still open after rotation, the drawer query and detail row
-survive, onboarding is still on the same step, and the finished checker report is still
-shown. An in-flight checker returns empty rather than a stale spinner.
+**Steps:** Open Apps and type a search; rotate. Open a library detail row; rotate. Open
+Settings and the onboarding sheet in turn; rotate. Run a data.win check to completion, then
+rotate.
+**Expected:** The same screen, Apps overlay and dialog are still open after rotation (the
+shell is restored through `ShellState`), the search query survives, onboarding is still on
+the same step, and the finished checker report is still shown. An in-flight checker returns
+empty rather than a stale spinner.
 
 ### MT-44 — Transient status lines expire
 
@@ -461,12 +477,88 @@ action; the game activity does not hang forever and does not touch the network.
 ### MT-45 — Reconnect one revoked games folder
 
 **Steps:** Grant two games folders, scan, then revoke one tree in system settings (or clear
-its grant). Return to IndieHost and open Settings. Re-pick the revoked folder from its
-`RECONNECT` action.
-**Expected:** The home screen and Settings name only the folder that lost access; the other
-root keeps scanning. `RECONNECT` opens the folder picker, replaces that tree, rescans, and
-restores its rows without duplicating the other folder's games. Cancelling the picker leaves
-the lost-folder card in place.
+its grant). Return to IndieHost and open Settings → Library. Re-pick the revoked folder from
+its `Reconnect` action.
+**Expected:** Home and Settings name only the folder that lost access; the other root keeps
+scanning. `Reconnect` opens the folder picker, replaces that tree, rescans, and restores its
+rows without duplicating the other folder's games. Cancelling the picker leaves the
+lost-folder card in place.
+
+### MT-46 — Shell and dock on a narrow screen
+
+**Steps:** On a 360 dp-wide phone, open Home, Library and Settings in turn. Tap each dock
+destination and watch the top panel, content and dock.
+**Expected:** The 48 dp top panel shows the brand mark + screen name (or back arrow +
+`Settings`) and the date without clipping. The floating 56 dp dock keeps four equal targets,
+the selected destination gets the amber icon and tinted pill, labels are readable and no
+content hides under the dock. No horizontal scroll and no dead band above the dock.
+
+### MT-47 — Apps overlay from every screen
+
+**Steps:** Open Apps from Home, then from Library, then from Settings. In each case press the
+header back arrow, reopen Apps and press the system Back key.
+**Expected:** Apps covers the shell and hides the dock; its header shows the back arrow,
+`Apps` and the app count; back returns to the exact screen and scroll position it was opened
+from. Search autofocuses once and does not steal focus again on return.
+
+### MT-48 — Settings stays inside the shell
+
+**Steps:** Open Settings from Home, then from Library. Use the top-panel back arrow each
+time. Scroll to the bottom of Settings.
+**Expected:** The dock stays visible on Settings; the back arrow returns to the screen that
+opened Settings; the last row is fully reachable above the dock; changing a setting does not
+reset the scroll position.
+
+### MT-49 — Rotation keeps the shell layer
+
+**Steps:** Open Library, open a detail row, rotate. Close the detail, open Apps, type a
+query, rotate. Open Settings, rotate. Force-stop and reopen.
+**Expected:** The detail dialog survives the first rotation, the Apps overlay and query
+survive the second, Settings survives the third, and a cold start returns to Home with every
+layer closed. No crash or duplicated dialog.
+
+### MT-50 — TalkBack and touch targets on the shell
+
+**Steps:** With TalkBack on, traverse the top panel, dock, Continue card, a library row and
+the Settings groups. Check the selected dock item and the Apps back arrow.
+**Expected:** Each dock item announces its destination and selected state; the brand mark is
+not announced as a control; the date is read once; every row and button has a spoken label
+and at least a 48 dp target; focus order follows the visual order.
+
+### MT-51 — Home Continue states
+
+**Steps:** With IndieHost not set as home, open it. Set it as home with no games. Pin a
+GameMaker game and add a scanned MV game, then return Home.
+**Expected:** The Continue card shows the setup action when the home role is missing, the
+empty-library action with `Add folder` when there are no games, and otherwise the first
+launchable game with `Continue playing` and `Play`. The card stays compact and flat; there
+is no gradient hero or oversized ghost initial.
+
+### MT-52 — Library readiness groups and search
+
+**Steps:** Build a library with a ready GameMaker pin, an unlinked GameMaker scan, a
+YYC-blocked game, an MV game and a missing folder. Open Library and search for part of a
+title, then clear the search.
+**Expected:** Rows are grouped `Ready to play`, `Needs setup`, `Unavailable` in that order;
+the group matches the row badge. Search filters across groups and is case/accent-insensitive;
+clearing restores the grouped list; the empty and no-match states offer one next action.
+
+### MT-53 — Settings tools and destructive actions
+
+**Steps:** Open Settings → Library. Run `Rescan folders`, open the Butterscotch row, run
+`Check a data.win file`, then tap `Forget all folders` twice and `Clear recents` twice.
+**Expected:** Rescan stays on Settings and shows its own progress, the Butterscotch row opens
+the runner or install help, the checker report appears in place, and each destructive row
+asks for a second tap before acting. A local message confirms the last action.
+
+### MT-54 — Backdrop, brand and system bars
+
+**Steps:** Cold start with a light system theme; open Apps and Settings; enable "Remove
+animations".
+**Expected:** No white flash; the static graphite/amber backdrop is visible on every shell
+screen; status/navigation bars are `#0F1113`; the amber brand mark and launcher icon are
+legible on both light and dark home-screen wallpapers; no looping or decorative animation
+runs when the system motion scale is 0.
 
 ---
 
@@ -496,11 +588,11 @@ adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.H
 Record `TotalTime`. Target: ≤ 300 ms (NFR-02). The `singleTask` activity should take the
 `onNewIntent` path, not recreate.
 
-### 4.3 Drawer readiness
+### 4.3 Apps readiness
 
 No instrumentation exists yet. Two acceptable methods:
 
-- Record the screen while tapping `ALL APPS` and count frames until the grid is stable.
+- Record the screen while tapping `Apps` and count frames until the list is stable.
 - Add a temporary `Log.d("IndieHostPerf", ...)` around `InstalledApps.load` and read
   `adb logcat -s IndieHostPerf`; remove it before committing.
 
@@ -512,7 +604,7 @@ Target: ≤ 1.5 s for ~100 apps (NFR-03).
 adb shell dumpsys meminfo com.indiehost.launcher
 ```
 
-Record PSS after a cold start, after opening the drawer, and after returning Home. Target:
+Record PSS after a cold start, after opening Apps, and after returning Home. Target:
 ≤ 120 MB idle (spec §11).
 
 ### 4.5 Game frame rate
@@ -558,7 +650,7 @@ guessing.
 Before tagging or sideloading a build:
 
 - [ ] `./gradlew :detect:test` — 19/19.
-- [ ] `./gradlew :app:testDebugUnitTest` (48), `:library:testDebugUnitTest` (3) and
+- [ ] `./gradlew :app:testDebugUnitTest` (65), `:library:testDebugUnitTest` (3) and
       `:runtimes:testDebugUnitTest` (7) — green.
 - [ ] `./gradlew :app:assembleDebug` — success.
 - [ ] MT-01 through MT-06 pass on the baseline.
@@ -578,6 +670,8 @@ Before tagging or sideloading a build:
 - [ ] MT-43 passes for the WebView load timeout.
 - [ ] MT-44 passes for transient status expiry.
 - [ ] MT-45 passes for reconnecting one revoked folder.
+- [ ] MT-46 through MT-54 pass for the shell, dock, Apps overlay, Settings, rotation,
+      TalkBack, Home states, Library groups and the backdrop.
 - [ ] `GameDaoTest` runs on a device when `adb` is available.
 - [ ] Cold start and resume recorded (at least once).
 - [ ] No game data in `git status` or the APK.
@@ -590,7 +684,7 @@ Before tagging or sideloading a build:
 Open an issue with:
 
 ```
-Build:            0.4.1 (versionCode 6)
+Build:            0.5.0 (versionCode 7)
 Device:           make/model
 Android:          version / API level
 RAM:

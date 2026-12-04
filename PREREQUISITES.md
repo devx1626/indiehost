@@ -161,7 +161,7 @@ Do these in order. Each step has an expected result.
    Expected: the system pin dialog is handled by IndieHost (a brief translucent activity),
    and the game appears in IndieHost's library.
 9. **Launch it.**
-   Tap the tile or `PLAY`. Expected: Butterscotch's own game activity opens; IndieHost
+   Tap the row or `Play`. Expected: Butterscotch's own game activity opens; IndieHost
    stays behind it. Press Home to return.
 
 If step 8 does nothing, see §7. A pin belongs to the launcher that accepted it, so a game
@@ -177,8 +177,8 @@ repository.
 - **Reference title:** Undertale 1.08, GameMaker Studio 1.4.1804, **WAD 16**. It is
   Butterscotch's reference target and the Milestone 0 game.
 - **Verify the build is VM, not YYC.** Open the `data.win` in UndertaleModTool on a PC and
-  check the bytecode version / CODE chunk. IndieHost's own `CHECK DATA.WIN` tool reports
-  the same thing, but it can only tell you after you have the file.
+  check the bytecode version / CODE chunk. IndieHost's own `Check a data.win file` tool
+  reports the same thing, but it can only tell you after you have the file.
 - **Do not commit game files.** `games/`, `*.win`, `*.droid`, `*.unx`, `*.love`, `*.rpy*`,
   `*.ogg`, `*.exe` and friends are in `.gitignore`. Never attach them to an issue or a PR.
 - **Do not upload them anywhere.** IndieHost has no network permission; keep it that way.

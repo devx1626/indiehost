@@ -1,19 +1,22 @@
 # UI/UX research: DroidDeck, Cinnamon, COSMIC
 
 > **Status:** Research notes, not a change proposal.
-> **Date:** 2026-11-27
+> **Date:** 2026-11-27 · **Updated:** 2026-12-03
 > **Outcome:** P0 items 1–4 and P1 items 5–8 were reimplemented in original Kotlin/Compose;
-> P2 remains evidence-gated. No upstream code or assets were copied.
+> P2 items 9–10 were superseded by the `0.5.0` desktop shell. No upstream code or assets
+> were copied. See [desktop-shell-2026-12-03.md](research/desktop-shell-2026-12-03.md) for
+> the 0.5.0 evidence, commit pins and boundary.
 > **Method:** GitHub web/API/raw reads only. No repository was cloned into IndieHost, no
 > source file, icon, font, colour value or theme asset was copied, and no build or device
 > test was run for this document.
 
 ## Why this exists
 
-IndieHost is a home launcher for a low-end Android phone. Its current UI is a single
-`LazyColumn` home screen (client bar, hero, recents, library rows, tools) plus an app drawer,
-a library detail dialog and an offline WebView game activity. This note records UI/UX ideas
-from three larger desktop/front-end projects and maps them onto IndieHost's actual files.
+IndieHost is a home launcher for a low-end Android phone. At the time of this note its UI
+was a single `LazyColumn` home screen (client bar, hero, recents, library rows, tools) plus
+an app drawer, a library detail dialog and an offline WebView game activity. This note
+records UI/UX ideas from three larger desktop/front-end projects and maps them onto
+IndieHost's actual files.
 
 The rule throughout: **take the behaviour, never the bytes.** All three upstream projects
 are copyleft or file-level copyleft; IndieHost is MIT.
@@ -154,8 +157,8 @@ patterns, no new dependencies, no `INTERNET`, no copied art.
 
 | # | Change | Files | Why / evidence |
 | --- | --- | --- | --- |
-| 9 | **Split the long home column into lightweight panes** (Home / Library / Tools) with one `selectedPane` state and a BackHandler chain drawer → detail → pane → home. Do not add a navigation framework. | `MainActivity.kt`, `HomeUi.kt` | DroidDeck rail/pane IA. Risk: adds taps on the primary launcher surface. |
-| 10 | **A single settings surface** grouped by task, with dependency-aware visibility (scan options only when a folder is granted). | new settings sheet, `IndieTheme.kt`, `strings.xml` | Cinnamon settings IA. Defer until there are real settings. |
+| 9 | ~~**Split the long home column into lightweight panes** (Home / Library / Tools) with one `selectedPane` state and a BackHandler chain drawer → detail → pane → home. Do not add a navigation framework.~~ **Done in 0.5.0** as a shell reducer (`ShellState`) with Home, Library, Apps and Settings; no navigation framework. | `MainActivity.kt`, `ShellState.kt`, `Shell.kt` | DroidDeck rail/pane IA, Cinnamon panel conventions. |
+| 10 | ~~**A single settings surface** grouped by task, with dependency-aware visibility (scan options only when a folder is granted).~~ **Done in 0.5.0** as Settings → Library / System / Privacy / About, with the dock kept visible. | `SettingsScreen.kt`, `strings.xml` | Cinnamon settings IA. |
 
 ### Explicitly not recommended
 
@@ -170,10 +173,17 @@ patterns, no new dependencies, no `INTERNET`, no copied art.
 ## 5. Suggested sequencing
 
 1. Do P0 items 1–4 together as one UI-consistency change; they are small, testable with
-   previews, and do not touch launch behaviour.
+   previews, and do not touch launch behaviour. — **Done in 0.4.x.**
 2. Do P1 items 5–8 as a "feedback and states" change, after MT-21…MT-34 can be run so the new
-   states can be verified on hardware.
-3. Revisit P2 only if usability testing shows the single-column home is a real problem.
+   states can be verified on hardware. — **Done in 0.4.x.**
+3. Revisit P2 only if usability testing shows the single-column home is a real problem. —
+   **Superseded in 0.5.0:** items 9–10 became the desktop shell; landscape two-pane, filter
+   chips, a grid/list toggle and dock auto-hide are deferred to 0.5.1.
 
-Nothing in this document changes the ship criteria: the host gate, device checks and
-compatibility matrix remain the source of truth.
+## 6. 0.5.0 follow-up
+
+The `0.5.0` redesign took the P2 direction further than this note proposed: a contextual top
+panel, a floating dock, an alphabetical Apps overlay and grouped Settings, in graphite with
+one amber accent. The evidence, commit pins and the list of deliberately omitted patterns
+are in [research/desktop-shell-2026-12-03.md](research/desktop-shell-2026-12-03.md). The
+licence rule is unchanged: behaviour may be studied, bytes may not be copied.

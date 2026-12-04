@@ -46,10 +46,10 @@ Trust boundaries:
 | Item | Risk | Mitigation |
 | --- | --- | --- |
 | `CATEGORY_HOME` | Being the home app grants shortcut-host permission | Intended; the user chooses it in Settings |
-| `CATEGORY_LAUNCHER` | App can be opened from another drawer | Intended |
+| `CATEGORY_LAUNCHER` | App can be opened from another launcher | Intended |
 | `CONFIRM_PIN_SHORTCUT` activity (exported) | Any app can send a pin request; a malicious app could try to pin a shortcut | Validate package/id (gap); `getPinItemRequest` only returns a request for a genuine system pin |
 | `PACKAGE_USAGE_STATS` (app-op) | Reveals app usage | Optional; data stays local; no analytics |
-| `<queries>` for all launcher apps | Package visibility | Standard for a launcher; needed for the drawer |
+| `<queries>` for all launcher apps | Package visibility | Standard for a launcher; needed for Apps |
 | `<queries>` for Butterscotch | Package visibility | Needed to resolve its launch intent |
 | No `INTERNET` | — | Positive control: the launcher cannot exfiltrate anything |
 
@@ -65,7 +65,7 @@ uploaded to Google backup.
 - Exported because it must answer `MAIN`/`HOME` and `MAIN`/`LAUNCHER`.
 - `singleTask`, `excludeFromRecents`.
 - It accepts no extras and performs no privileged action based on intent data.
-- `onNewIntent` only resets the drawer state.
+- `onNewIntent` only resets the shell to Home and closes every overlay.
 
 Risk: low. A malicious app can bring the launcher to the foreground, which is equivalent
 to pressing Home.

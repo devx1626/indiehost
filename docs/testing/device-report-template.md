@@ -45,11 +45,11 @@ Record the raw `TotalTime` / PSS / fps and the window in which it was taken.
 | W1 | Discarded cold start | `am force-stop` then `am start -W … HOME` | 1, not counted | nothing | warms caches and JIT |
 | W2 | Cold start measurement | `am force-stop` then `am start -W … HOME` | 3 runs, report median | `TotalTime`, `WaitTime` | NFR-01 target ≤ 2.0 s |
 | W3 | Warm resume | `KEYCODE_HOME` then `am start -W … HOME` | 1 run | `TotalTime` | NFR-02 target ≤ 300 ms; `onNewIntent` path |
-| W4 | Drawer readiness | tap `ALL APPS`; screen recording or temporary `Log.d` | 1 run | time to stable grid | NFR-03 ≤ 1.5 s for ~100 apps; remove temporary log |
-| W5 | Idle memory | `dumpsys meminfo com.indiehost.launcher` | after cold start, after drawer, after Home | PSS for each | target ≤ 120 MB idle |
+| W4 | Apps readiness | tap `Apps`; screen recording or temporary `Log.d` | 1 run | time to stable list | NFR-03 ≤ 1.5 s for ~100 apps; remove temporary log |
+| W5 | Idle memory | `dumpsys meminfo com.indiehost.launcher` | after cold start, after Apps, after Home | PSS for each | target ≤ 120 MB idle |
 | W6 | Game frame rate | screen recording (`screenrecord` + ffprobe) or benchmarking app | Ruins walk and one battle | fps, audio quality | ≥ 30 fps, clean audio; no in-game overlay |
 | W7 | Battery / thermal | `dumpsys batterystats`, `dumpsys thermalservice` | 15-minute session | throttling note | informational; no hard budget |
-| W8 | Offline MV launch | airplane mode on; fixture `MVGame` → `PLAY` | one pass | load result, browser chrome absent | MT-29; synthetic fixture only |
+| W8 | Offline MV launch | airplane mode on; fixture `MVGame` → `Play` | one pass | load result, browser chrome absent | MT-29; synthetic fixture only |
 
 ## 3. Ordered run table
 
@@ -66,15 +66,15 @@ manual pass. Copy the `Result` values from the console and the attestation.
 | 05 | MT-29 MV offline launch, root + `www/` layouts | manual after 04 | | | screenshot redacted / log | no browser chrome, no copy |
 | 06 | MT-30 MZ launch | manual with own legal MZ copy | no | SKIP | `mt_cases_attempted` (MT-30) | reason must be written below |
 | 07 | Launch intent + crash buffer | `--launch` / `--all` | | | `mt_cases_attempted` (MT-01, partial) | not a full MT-01 pass |
-| 08 | MT-01…MT-13 core launcher | manual protocol | | | | home role, pin, recents, drawer, Back |
+| 08 | MT-01…MT-13 core launcher | manual protocol | | | | home role, pin, recents, Apps, Back |
 | 09 | MT-14…MT-20 files and pins | manual protocol | | | | VM and YYC `data.win` |
 | 10 | MT-21…MT-28 SAF and library | manual protocol | | | | legal games folder required |
 | 11 | MT-31…MT-36 WebView hardening | manual with legal game | | | | remote blocked, origin isolation |
-| 12 | MT-37 accessibility | manual with TalkBack | | | | reduced motion, 48 dp targets |
-| 13 | MT-38…MT-41 remaining cases | manual protocol | | | | missing rows, scan cancel, gating |
+| 12 | MT-37 and MT-50 accessibility | manual with TalkBack | | | | reduced motion, shell focus, 48 dp targets |
+| 13 | MT-38…MT-54 remaining cases | manual protocol | | | | shell, rotation, missing rows, scan cancel, gating |
 | 14 | Cold start (W1–W2) | `--perf` | | | `TotalTime` ×3 | median |
 | 15 | Warm resume (W3) | `--perf` | | | `TotalTime` | |
-| 16 | Drawer readiness (W4) | `--perf` + manual | | | | script records SKIP when uninstrumented |
+| 16 | Apps readiness (W4) | `--perf` + manual | | | | script records SKIP when uninstrumented |
 | 17 | Memory (W5) | `--perf` | | | PSS | |
 | 18 | Frame rate / audio (W6) | external measurement | | | | |
 | 19 | Battery / thermal (W7) | external measurement | | | | |
@@ -107,7 +107,7 @@ Write `n/a` with a reason only where the item truly does not apply.
 - [ ] Each SKIP has its printed reason copied here, including MT-30:
       `______________________________________________________________`.
 - [ ] Automated checks are not counted as manual MT passes. Launch intent + crash-buffer
-      (`MT-01` partial) and the synthetic fixture (MT-29) require the manual PLAY/check
+      (`MT-01` partial) and the synthetic fixture (MT-29) require the manual Play/check
       steps before either case is marked PASS.
 - [ ] Only synthetic HTML/JS from the script was pushed. No `data.win`, `game.droid`,
       `*.love`, `*.rpy*`, save, cover art or screenshot of copyrighted art is in the

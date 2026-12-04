@@ -64,7 +64,14 @@ Android Studio.
 
 | Task | File |
 | --- | --- |
-| Home screen / drawer UI | `app/src/main/kotlin/com/indiehost/launcher/HomeUi.kt` |
+| Shell, top panel, dock, backdrop | `app/src/main/kotlin/com/indiehost/launcher/Shell.kt` |
+| Navigation/back reducer | `app/src/main/kotlin/com/indiehost/launcher/ShellState.kt` |
+| Shared cards, rows, buttons, search | `app/src/main/kotlin/com/indiehost/launcher/Components.kt` |
+| Home screen | `app/src/main/kotlin/com/indiehost/launcher/HomeScreen.kt` |
+| Library and readiness groups | `LibraryScreen.kt`, `LibraryGrouping.kt` |
+| Apps overlay and sections | `AppsScreen.kt`, `AppSections.kt` |
+| Settings and data.win checker | `SettingsScreen.kt`, `DataWinChecker.kt` |
+| Game detail dialog | `app/src/main/kotlin/com/indiehost/launcher/GameDetailDialog.kt` |
 | Activity, state, launch/settings actions | `app/src/main/kotlin/com/indiehost/launcher/MainActivity.kt` |
 | Palette and typography | `app/src/main/kotlin/com/indiehost/launcher/IndieTheme.kt` |
 | Installed-app list | `app/src/main/kotlin/com/indiehost/launcher/InstalledApps.kt` |
@@ -85,19 +92,23 @@ Android Studio.
 
 Implemented:
 
-- Home role, pinned-shortcut library, one-tap launch, drawer + search, recents, `data.win`
-  checker, pin acceptance.
-- 12 host tests in `:detect`.
-- Debug build only; no release signing.
+- Home role and the 0.5.0 desktop shell: contextual top panel, floating dock, Home, Library,
+  alphabetical Apps overlay and grouped Settings, with `ShellState` owning the back chain.
+- Pinned-shortcut and SAF-scanned library in Room, one-tap launch, recents, covers, per-root
+  reconnect, `data.win` checker, pin acceptance, offline MV/MZ WebView.
+- 19 host tests in `:detect`, 65 in `:app`, plus `:library` and `:runtimes` tests.
+- Debug and signed release builds; `0.5.0` is prepared locally and not published. `0.4.1`
+  is the latest published APK.
 
 Not implemented (see roadmap):
 
-- Room/persistence; `GameRepository` is unused.
-- SAF folder scan, cover art, save management.
-- MV/MZ WebView, Ren'Py/LOVE/ScummVM adapters.
-- Adapter registry (the comment promises one; it does not exist).
-- Instrumented tests, ViewModel/coroutines, localisation.
+- Ren'Py/LOVE/ScummVM adapters; those engines are detected only.
+- Save management/export and decryption of MV/MZ encrypted assets.
+- Instrumented tests (`GameDaoTest` is written but unrun), ViewModel/coroutines,
+  localisation of detector notes.
 - Pin filtering, background `data.win` check, shortcut icons.
+- Landscape two-pane, Library filter chips, grid/list toggle and dock auto-hide (0.5.1).
+- Device verification of MT-01…MT-54; no phone or emulator is available here.
 
 Known bugs/gaps are listed in [ARCHITECTURE §10](ARCHITECTURE.md#10-known-technical-debt)
 and [ROADMAP backlog](ROADMAP.md#backlog). Do not "fix" them by weakening a hard rule.
@@ -106,7 +117,8 @@ and [ROADMAP backlog](ROADMAP.md#backlog). Do not "fix" them by weakening a hard
 
 ## 6. Verification rules
 
-- Run `./gradlew :detect:test` after any detector change.
+- Run `./gradlew :detect:test` (19 tests) after any detector change.
+- Run `./gradlew :app:testDebugUnitTest` (65 tests) after any app change.
 - Run `./gradlew :app:assembleDebug` after any app/runtime change, if a JDK and SDK are
   available.
 - Device tests need a phone, Butterscotch and a legal game copy. If the environment has no
@@ -134,7 +146,7 @@ and [ROADMAP backlog](ROADMAP.md#backlog). Do not "fix" them by weakening a hard
 ## 8. Definition of done
 
 - [ ] Behaviour matches the spec, or the spec is updated.
-- [ ] `:detect:test` passes (12/12).
+- [ ] `:detect:test` passes (19/19) and `:app:testDebugUnitTest` passes (65/65).
 - [ ] APK builds, if the environment allows it.
 - [ ] Relevant manual tests pass, or the limitation is stated.
 - [ ] No game data, secrets or local paths in the diff.

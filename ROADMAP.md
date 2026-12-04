@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Living document · **Last updated:** 2026-11-27
+> **Status:** Living document · **Last updated:** 2026-12-03
 > **Related:** [spec.md](spec.md) · [MILESTONE-0](MILESTONE-0.md) · [ARCHITECTURE](ARCHITECTURE.md) · [TESTING](TESTING.md)
 
 Ordered by risk, not visibility. Each milestone has a definition of done; a milestone is
@@ -19,7 +19,7 @@ Legend: **Done** · **In progress** · **Planned** · **Blocked** · **Backlog**
 usable frame rate, confirmed by the device owner. The exact frame rate, battle stutter and
 audio quality are **not measured**; see [MILESTONE-0.md](MILESTONE-0.md).
 
-**What exists:** four modules, engine detection with 12 host tests, a debug APK, and the
+**What exists:** four modules, engine detection with 19 host tests, a debug APK, and the
 shortcut handoff that lets a launcher start a pinned Butterscotch game without a fork.
 
 ---
@@ -38,6 +38,59 @@ shortcut handoff that lets a launcher start a pinned Butterscotch game without a
 
 **Exit criteria:** the workflow is green on `main`, the remaining hardening items are
 closed, and `:detect:test` plus the APK build stay green.
+
+---
+
+## Release 0.5.0 — Desktop shell — **In progress (code complete, device verification pending)**
+
+**Goal:** replace the game-client chrome with a desktop-style shell that is comfortable as a
+daily launcher: contextual panel, floating dock, Home/Library split, alphabetical Apps and
+grouped Settings, in graphite with one amber accent.
+
+### Work
+
+1. **Shell** — done
+   - [x] 48 dp contextual top panel + floating 56 dp dock (Home / Library / Apps / Settings).
+   - [x] Static graphite/amber backdrop; no wallpaper, blur or continuous animation.
+   - [x] `ShellState` reducer for screen, Apps overlay, detail and Settings return; saved
+     across rotation.
+   - [x] Apps is a full-height overlay with its own header and no dock.
+2. **Screens** — done
+   - [x] Home: compact Continue card, recents, three-row library preview.
+   - [x] Library: search, readiness groups, lost-folder recovery, Manage folders.
+   - [x] Apps: alphabetical sections; ranked flat results while searching.
+   - [x] Settings: Library / System / Privacy / About, dock stays visible, two-step
+     destructive actions. Tools moved into Settings → Library.
+   - [x] Detail dialog shared by Home and Library.
+3. **Brand and tokens** — done
+   - [x] Graphite/amber tokens, typography, shapes and `ContrastTest`.
+   - [x] Original 24 dp vectors and amber adaptive/legacy launcher icons.
+4. **Research and skills** — done
+   - [x] Cinnamon/COSMIC/DroidDeck research note with commit and licence pins.
+   - [x] `unslop` Compose adaptation (CC-BY-4.0, attributed) and original `indiehost-ui`
+     skill.
+
+### Exit criteria
+
+Host evidence: `:detect:test` 19/19, `:app:testDebugUnitTest` 65/65, `:library:test` 6/6,
+`:runtimes:test` 14/14, debug APK built.
+
+- [ ] Shell, dock, Apps overlay, Settings and detail dialog verified on the baseline. —
+      MT-46…MT-54
+- [ ] Rotation keeps the current screen/overlay/dialog and search text. — MT-49
+- [ ] TalkBack order and labels on the new shell are usable. — MT-50
+- [ ] No clipped dock labels or unreachable rows on a 360 dp-wide screen. — MT-46
+- [ ] Contrast and touch targets measured on device. — MT-50
+
+**Blocker:** no phone, emulator or usable adb here. Do not mark 0.5.0 device-verified on a
+green build alone.
+
+### Deferred to 0.5.1
+
+- Landscape rail / two-pane layout.
+- Library filter chips.
+- Grid/list toggle.
+- Dock auto-hide.
 
 ---
 
@@ -86,7 +139,7 @@ persistent, scannable game collection.
 
 Implementation is complete; criteria stay open until observed on the baseline device.
 Host evidence: `:detect:test` 19/19, `:library:testDebugUnitTest` 3/3,
-`:app:testDebugUnitTest` 16/16, `:app:assembleDebug` successful.
+`:app:testDebugUnitTest` 65/65, `:app:assembleDebug` successful.
 
 - [ ] Games survive process death and launcher updates; a full uninstall is restored by
       re-scanning the same folder (metadata is app-private, not backed up). — MT-27
@@ -145,7 +198,7 @@ to work, and give the launcher a second real engine.
 
 ### Exit criteria
 
-Host evidence: `:runtimes:testDebugUnitTest` 7/7, `:app:testDebugUnitTest` 31/31,
+Host evidence: `:runtimes:testDebugUnitTest` 7/7, `:app:testDebugUnitTest` 65/65,
 `:detect:test` 19/19, `:library:testDebugUnitTest` 3/3, debug APK built.
 
 - [ ] One MV game and one MZ game launch offline from a scanned folder. — MT-29, MT-30
@@ -184,7 +237,7 @@ copy fallback.
      intent exists, but the target must first be configured inside ScummVM.
 
 2. **What the decisions allow** — done
-   - [x] Each engine gets its own library reason and `NOT HOSTED` badge; Launch disabled.
+   - [x] Each engine gets its own library reason and `Not hosted` badge; Launch disabled.
    - [x] Detection unchanged; no unresolved runtime was added.
 
 3. **Product claim** — done
@@ -219,7 +272,7 @@ copy fallback.
    - [x] Commit device data only; never game files.
 
 2. **Performance protocol**
-   - Cold start, resume, drawer load, recents refresh, idle PSS.
+   - Cold start, resume, Apps load, recents refresh, idle PSS.
    - Game fps measured externally (screen recording frame count or a benchmarking tool);
      IndieHost has no in-game overlay.
    - Battery/thermal notes for a 15-minute session.
@@ -231,7 +284,7 @@ copy fallback.
 ### Exit criteria
 
 - [ ] Matrix filled with at least five titles — **blocked: no device or legal game copy**.
-- [ ] Cold start, resume and drawer numbers recorded on the baseline — **blocked**.
+- [ ] Cold start, resume and Apps numbers recorded on the baseline — **blocked**.
 - [ ] README/spec claims match the measurements — currently qualified in COMPATIBILITY.md.
 - [ ] Known-bad configurations documented — the section is deliberately empty until tested.
 
@@ -248,16 +301,20 @@ area.
 
 | Priority | Item | Why | Where |
 | --- | --- | --- | --- |
-| ~~P0~~ | ~~Drawer search, shared state cards, semantic tokens, badge slots~~ | Done: P0 from [UI/UX research](docs/ui-ux-research.md) | `HomeUi.kt`, `IndieTheme.kt` |
-| ~~P1~~ | ~~Staged status, detail focus, WebView feedback, debug previews~~ | Done: P1 from the same research | `GameWebViewActivity.kt`, `HomeUi.kt`, `TESTING.md` |
-| P0 | Run MT-21…MT-33 and `GameDaoTest` on a device | M1/M2 exit criteria are unobserved | `TESTING.md`, `library/src/androidTest` |
+| ~~P0~~ | ~~Drawer search, shared state cards, semantic tokens, badge slots~~ | Done: P0 from [UI/UX research](docs/ui-ux-research.md); superseded by the 0.5.0 shell | `IndieTheme.kt`, `Components.kt` |
+| ~~P1~~ | ~~Staged status, detail focus, WebView feedback, debug previews~~ | Done: P1 from the same research; previews extended for the shell | `GameWebViewActivity.kt`, `LauncherPreviews.kt`, `TESTING.md` |
+| P0 | Run MT-21…MT-33 and MT-46…MT-54 plus `GameDaoTest` on a device | M1/M2/0.5.0 exit criteria are unobserved | `TESTING.md`, `library/src/androidTest` |
 | P0 | Confirm WebView loads `appassets` without `INTERNET` | Decides whether ADR-0007's copy fallback is needed | `GameWebViewActivity.kt` |
 | P1 | Replace destructive Room migration with explicit migrations | Would drop library rows on a schema change | `IndieHostDatabase.kt` |
 | P1 | Decrypt MV/MZ encrypted assets | Games with `.rpgmvp`/`.rpgmvo` show broken art | `SafAssetPathHandler.kt` |
+| P1 | Refresh the date label at midnight | A launcher left open shows yesterday's date | `Shell.kt` |
+| P2 | Landscape rail / two-pane layout | Deferred from 0.5.0; needs device evidence first | `Shell.kt`, screens |
+| P2 | Library filter chips and grid/list toggle | Deferred from 0.5.0; search covers the basic need | `LibraryScreen.kt` |
+| P2 | Dock auto-hide | Deferred from 0.5.0; may hurt discoverability on a phone | `Shell.kt` |
 | P2 | Export MV/MZ saves outside private storage | FR-20 deferred beyond M2 | `GameWebViewActivity.kt` |
-| P2 | Add `mipmap-xxxhdpi` legacy icons | Pre-26 xxxhdpi devices upscale | `res/mipmap-xxxhdpi` |
 | P2 | Add predictive-back opt-in for target 34 | Future-proof back handling | `AndroidManifest.xml` |
-| ~~P2~~ | ~~Replace deprecated `PackageManager` icon/label calls~~ | Done: drawer reads `LauncherActivityInfo` label/icon directly | `InstalledApps.kt` |
+| ~~P2~~ | ~~Replace deprecated `PackageManager` icon/label calls~~ | Done: Apps reads `LauncherActivityInfo` label/icon directly | `InstalledApps.kt` |
+| ~~P2~~ | ~~Add `mipmap-xxxhdpi` legacy icons~~ | Done: generated with the amber mark | `res/mipmap-xxxhdpi` |
 | P2 | Introduce a ViewModel + coroutines for loading | Testability, lifecycle safety | `MainActivity.kt` |
 | P3 | Instrumented tests for `LauncherApps`/pin flows | System integration is untested | `app/src/androidTest` |
 | P3 | Application-id rename | Placeholder id must change before broad distribution | manifest + repin |

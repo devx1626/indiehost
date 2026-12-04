@@ -1,7 +1,7 @@
 # IndieHost Specification
 
 > **Status:** Living document · **Version:** 1.0 · **Last updated:** 2026-12-01
-> **Applies to:** `0.4.1` (versionCode 6)
+> **Applies to:** `0.5.0` (versionCode 7)
 > **Related:** [README](README.md) · [MILESTONE-0](MILESTONE-0.md) · [ARCHITECTURE](ARCHITECTURE.md) · [ROADMAP](ROADMAP.md) · [TESTING](TESTING.md) · [LICENSING](LICENSING.md) · [SECURITY](SECURITY.md)
 
 This document is normative. If the code and this document disagree, the code is wrong
@@ -17,8 +17,10 @@ re-hosting their engine. It does not emulate Windows, translate x86, or bundle a
 proprietary runner. It fingerprints a game folder, chooses a runtime per engine, and
 starts the game.
 
-The launcher is also the product surface: a fast, quiet home screen with a game library,
-recents and an app drawer, styled like a game client rather than a stock launcher.
+The launcher is also the product surface: a fast, quiet desktop-style shell with Home,
+Library, an alphabetical Apps overlay and Settings, in graphite with one amber accent.
+It is deliberately closer to Cinnamon/COSMIC than to a stock phone launcher, but every
+token, icon and line of code is original.
 
 ### 1.1 Product principles
 
@@ -40,18 +42,22 @@ recents and an app drawer, styled like a game client rather than a stock launche
 
 ## 2. Scope
 
-### 2.1 Current release — `0.4.1`
+### 2.1 Current release — `0.5.0`
 
 Shipped and expected to work:
 
-- Home-app role with a Compose home screen.
+- Home-app role with a Compose shell: contextual top panel, floating dock, static
+  graphite/amber backdrop.
+- Home as a launch surface (compact Continue card, recents, library preview) and a
+  full Library with search and readiness groups.
 - Persistent library combining pinned `game-` shortcuts and SAF-scanned folders.
 - One-tap GameMaker launch through `LauncherApps.startShortcut` via an explicitly linked pin.
 - Offline RPG Maker MV/MZ launch in an in-app WebView (device-unverified in this build).
 - Recents from usage access when granted, plus locally remembered launches.
-- App drawer with search and long-press app info.
+- Alphabetical Apps overlay with accent-folding search and long-press app info.
+- Grouped Settings inside the shell: folders, Butterscotch, data.win checker, home role,
+  usage access, privacy report and destructive-action confirmations.
 - User-picked cover art, downsampled to 512 px.
-- The Milestone 0 `data.win` checker (engine, WAD version, blocker).
 - Pin-request acceptance so Butterscotch games can be pinned to IndieHost.
 
 ### 2.2 Planned releases
@@ -124,6 +130,7 @@ Status values: **Implemented**, **Partial**, **Planned**, **Not started**.
 | FR-04 | When IndieHost is not the home app, the library shows a setup panel and a button that opens the home-app settings. | Implemented | `HomeScreen`, `MainActivity.openHomeSettings` |
 | FR-05 | With no pinned games, the library shows a short explanation of Butterscotch's "Add Shortcut to Home Screen" flow. | Implemented | `HomeScreen` |
 | FR-06 | The home screen refreshes the game list on every resume, so pins made in Butterscotch appear without a restart. | Implemented | `MainActivity.onResume` |
+| FR-26 | The launcher presents Home, Library, Apps and Settings through one shell: a 48 dp contextual top panel and a floating 56 dp dock. Apps is a full-height overlay with its own header and no dock. Settings keeps the dock and returns to the screen it was opened from. | Implemented | `Shell.kt`, `ShellState.kt`, `MainActivity` |
 
 ### 4.2 Recents
 
@@ -133,21 +140,21 @@ Status values: **Implemented**, **Partial**, **Planned**, **Not started**.
 | FR-08 | With usage access granted, recents merges the system's foreground events from the last 3 days with locally remembered launches. | Implemented | `Recents.pick` |
 | FR-09 | The home screen explains the usage-access trade-off and links to the system setting. | Implemented | `HomeScreen` |
 
-### 4.3 App drawer
+### 4.3 Apps overlay
 
 | ID | Requirement | Status | Where |
 | --- | --- | --- | --- |
-| FR-10 | The drawer lists every launchable activity from `LauncherApps`, one tile per package, excluding IndieHost itself. | Implemented | `InstalledApps.load` |
-| FR-11 | The drawer has a case-insensitive search over label and package name. | Implemented | `AppDrawer` |
-| FR-12 | Tapping a tile starts the app through `LauncherApps.startMainActivity`; long-pressing opens its system app-info page. | Implemented | `InstalledApps.launch`, `MainActivity.openAppInfo` |
-| FR-13 | Back closes the drawer; on the home screen, Back does nothing. | Implemented | `BackHandler` |
+| FR-10 | Apps lists every launchable activity from `LauncherApps`, one entry per package, excluding IndieHost itself, as an alphabetical list rather than an icon grid. | Implemented | `InstalledApps.load`, `AppsScreen`, `AppSections` |
+| FR-11 | Apps search is case- and accent-insensitive over label and package name. An empty query shows A–Z sections; a query shows one ranked result list. | Implemented | `AppSearch`, `AppSections` |
+| FR-12 | Tapping a row starts the app through `LauncherApps.startMainActivity`; long-pressing opens its system app-info page. | Implemented | `InstalledApps.launch`, `MainActivity.openAppInfo` |
+| FR-13 | Back closes the detail dialog, then Apps, then Settings/Library to their return screen, then Home; on Home it does nothing. The Home key resets to Home and closes every layer. | Implemented | `ShellState`, `BackHandler` |
 
 ### 4.4 Tools
 
 | ID | Requirement | Status | Where |
 | --- | --- | --- | --- |
-| FR-14 | "CHECK DATA.WIN" lets the user pick a file, copies it to the cache on a worker thread, and reports engine, runnable status, WAD version and blocker. | Implemented | `HomeScreen`, `EngineDetector` |
-| FR-15 | "BUTTERSCOTCH" opens the runner app, or explains how to install it when missing. | Implemented | `GameMakerRuntimeAdapter.launch` |
+| FR-14 | The data.win checker in Settings → Library lets the user pick a file, copies it to the cache on a worker thread, and reports engine, runnable status, WAD version and blocker. | Implemented | `DataWinChecker`, `EngineDetector` |
+| FR-15 | The Butterscotch row in Settings → Library opens the runner app, or explains how to install it when missing. | Implemented | `GameMakerRuntimeAdapter.launch` |
 | FR-16 | IndieHost accepts `CONFIRM_PIN_SHORTCUT` requests from Butterscotch for `game-` shortcuts so a pin made while it is the home app is recorded against it. The request must still be valid; disabled or unpinned shortcuts are not shown. Other pin requests are declined. | Implemented | `PinPolicy`, `PinShortcutActivity`, `ButterscotchShortcuts` |
 
 ### 4.5 Milestone 1 — real library
@@ -196,7 +203,7 @@ a phone, and encrypted `.rpgmvp`/`.rpgmvo` assets are not decrypted; see
 
 M3 implementation notes: each engine has its own reason — Ren'Py per-game APK (ADR-0008),
 LÖVE handoff candidate (ADR-0009), ScummVM configured target (ADR-0010). No adapter was
-added for an unresolved runtime model; the library shows `NOT HOSTED` and Launch disabled.
+added for an unresolved runtime model; the library shows `Not hosted` and Launch disabled.
 
 ### 4.8 Milestone 4 — compatibility
 
@@ -212,16 +219,16 @@ added for an unresolved runtime model; the library shows `NOT HOSTED` and Launch
 | --- | --- | --- |
 | NFR-01 | **Cold start** to first frame on the Helio A22 baseline: ≤ 2.0 s. | Target, unmeasured |
 | NFR-02 | **Warm resume** (Home key while already running): ≤ 300 ms to the home screen. | Target, unmeasured |
-| NFR-03 | **Drawer readiness** for ~100 apps: ≤ 1.5 s, loaded off the main thread. | Target, unmeasured |
+| NFR-03 | **Apps readiness** for ~100 apps: ≤ 1.5 s, loaded off the main thread. | Target, unmeasured |
 | NFR-04 | **Game performance** bar from Milestone 0: ≥ 30 fps sustained in Undertale's Ruins walk and a battle, with no audio crackle. | Acceptance bar, not yet measured |
 | NFR-05 | **No ANR.** No file copy, fingerprinting, package query or usage-log scan on the main thread. | Implemented |
 | NFR-06 | **Offline by construction.** No `INTERNET` permission and no network calls in the launcher. | Implemented |
 | NFR-07 | **Privacy.** Usage data and game paths stay on the device. No analytics, accounts or telemetry. | Implemented |
 | NFR-08 | **Permission resilience.** Revoking usage access, changing the home app, uninstalling Butterscotch or a stale shortcut must produce a clear message, never a crash. | Partial |
 | NFR-09 | **API range.** `minSdk 24`, `targetSdk 34`, `compileSdk 34`. Shortcut features degrade cleanly below API 25/26. | Implemented |
-| NFR-10 | **Accessibility.** Icons have content descriptions; text contrast is readable; touch targets should be ≥ 48 dp. | Implemented — primary buttons are 48 dp |
+| NFR-10 | **Accessibility.** Icons have content descriptions; text contrast is readable; touch targets are at least 48 dp. | Implemented — `ContrastTest` plus Compose minimum touch targets |
 | NFR-11 | **Localisation.** User-visible strings live in resources. | Partial — launcher UI is in `strings.xml`; detector notes stay in pure-Kotlin `:detect` |
-| NFR-12 | **Testability.** `:detect` is pure JVM and covered by host tests; Android integration is manually tested on device. | Partial — 12 JVM tests, no instrumented tests |
+| NFR-12 | **Testability.** `:detect` is pure JVM and covered by host tests; Android integration is manually tested on device. | Partial — 19 `:detect` tests and 65 `:app` host tests, no instrumented tests |
 
 ---
 
@@ -237,7 +244,7 @@ These are not trade-offs. A change that violates one is rejected.
 | CON-04 | **No emulation.** No Wine, no x86 translation, no Windows container, no proprietary runner redistribution. |
 | CON-05 | **GameMaker support is VM-only.** A build without a `CODE` chunk is reported as blocked, never attempted. |
 | CON-06 | **The launcher works with zero games.** A missing runtime, empty library or denied usage access must leave a usable home screen, not a setup wall. |
-| CON-07 | **No third-party artwork or trademarks in shipped branding.** The palette is a generic game-client look. The public version string is `0.4.1`; the internal identifiers were renamed to `IndieTheme`/`Indie` on 2026-11-27 and no third-party product name remains in the build. |
+| CON-07 | **No third-party artwork or trademarks in shipped branding.** The palette is original graphite/amber; desktop-shell conventions were studied from Cinnamon/COSMIC but no upstream code, palette value, icon, font or asset was copied. The public version string is `0.5.0`; the internal identifiers are `IndieTheme`/`Indie` and no third-party product name remains in the build. |
 
 ---
 
@@ -246,71 +253,114 @@ These are not trade-offs. A change that violates one is rejected.
 ### 7.1 Screen map
 
 ```
-Home ──┬── ALL APPS ──▶ App drawer ──▶ app
-       ├── PLAY / tile ──▶ Butterscotch game
-       ├── CHOOSE HOME APP ──▶ system home-app settings
-       ├── ALLOW USAGE ACCESS ──▶ system usage-access settings
-       ├── BUTTERSCOTCH ──▶ runner app (or install message)
-       └── CHECK DATA.WIN ──▶ file picker ──▶ report panel
+Home ──┬── Continue / library row ──▶ detail ──▶ Play ──▶ Butterscotch / WebView game
+       ├── View all / Manage folders ──▶ Library ──▶ Settings → Library
+       ├── Apps ──▶ alphabetical overlay ──▶ app
+       └── Settings ──▶ Library / System / Privacy / About
 ```
 
-### 7.2 Home layout
+The shell has three destinations in the dock (Home, Library, Settings) and one overlay
+(Apps). The dock is the only persistent navigation.
 
-Top to bottom, inside a `LazyColumn`:
+### 7.2 Shell and Home layout
 
-1. **Client bar** — brand mark, `INDIEHOST / HOME`, `ALL APPS` button.
-2. **Hero panel** — "PLAY NEXT" for the first pinned game, or the setup step that unlocks
-   the library. 168 dp tall, gradient, oversized ghost initial.
-3. **RECENT** — horizontal row of up to 8 app tiles, or a loading/empty/usage-access state.
-4. **YOUR LIBRARY** — setup panel, empty panel, or one row per pinned game.
-5. **Status panel** — transient success/error text, only when non-empty.
-6. **TOOLS** — `BUTTERSCOTCH` and `CHECK DATA.WIN` buttons.
-7. **Report panel** — checker output, only after a check.
+- **Top panel, 48 dp.** Brand mark + `IndieHost · <screen>` on Home and Library; back
+  arrow + `Settings` on Settings. The date sits on the right. One hairline underneath.
+- **Dock, 56 dp, floating.** Home, Library, Apps, Settings. The selected destination gets
+  a tinted pill and an amber icon; Apps opens the overlay and never shows as selected.
+- **Backdrop.** Static built-in graphite gradient with a faint amber wash. No wallpaper,
+  no user image, no blur.
+- **Home**, top to bottom inside a `LazyColumn` with 16 dp gutters and 88 dp bottom
+  padding for the dock:
+  1. **Continue card** — compact flat panel, 64 dp art, amber context label
+     (`Continue playing`, `Get started` or `Needs setup`), title, one-line subtitle and one
+     full-width action. It shows the first launchable item, otherwise the first item,
+     otherwise the setup/empty action.
+  2. **Recent** — horizontal 72 dp app tiles, or a loading/empty/usage-access state.
+  3. **Library header** — count + `View all`.
+  4. **Library preview** — first three rows; setup/empty state when needed.
+  5. **Scan state** — progress and retry, only while a scan message exists.
+  6. **Status** — transient message, only when non-empty.
 
 ### 7.3 Home states
 
-| Condition | Hero | Library |
+| Condition | Continue card | Library |
 | --- | --- | --- |
-| Not the home app (`canListGames = false`) | "Make it your home screen" + `CHOOSE HOME APP` | Setup panel with the same action |
-| Home app, no pinned games | "Your library is empty" | Explanation of Butterscotch's pin flow |
-| Home app, games present | First game, "PLAY NEXT", `PLAY` | One `GameRow` per game |
+| Not the home app (`canListGames = false`) | "Make it your home screen" + `Choose home app` | Setup card with the same action |
+| Home app, no games | "Your library is empty" + `Add folder` | Explanation of the pin/folder flow |
+| Home app, games present | First game + `Play` | Three `GameRow`s + `View all` |
 
 ### 7.4 Recents states
 
 | Condition | UI |
 | --- | --- |
-| Apps still loading | Spinner + "Reading your apps..." |
-| Usage access denied, no local launches | Explanation + `ALLOW USAGE ACCESS` |
+| Apps still loading | Spinner + "Reading your apps…" |
+| Usage access denied, no local launches | Explanation + `Allow usage access` |
 | Usage access granted, nothing recent | "Nothing opened recently." |
-| Any entries | Horizontal tiles, newest first |
+| Any entries | Horizontal tiles, newest first, with the local-only caption |
 
-### 7.5 Drawer
+### 7.5 Library
 
-- Header: brand mark, `ALL APPS`, `HOME` button.
-- Search field: single line, filters on every keystroke, case-insensitive.
-- Grid: adaptive columns, minimum 84 dp, icon + label.
-- States: loading spinner, "No apps found.", "No app matches \"query\"."
-- Long-press: system app-info page.
-- Back: closes the drawer.
+- Search field first, then lost-folder cards, then readiness groups.
+- Groups, in order: `Ready to play` (`reason == null`), `Needs setup` (pin, folder,
+  runtime M3, Ren'Py/LOVE/ScummVM, duplicate), `Unavailable` (blocked, missing). The
+  group is derived from the same `LibraryReason` the row badge shows.
+- Each row: art, title, one-line reason, and either `Play` or a status badge in a fixed
+  slot. Tapping a row with a `Game` opens the detail dialog; a pin-only row launches.
+- Empty, no-match and scan states use the shared `StateCard`; `Manage folders` opens
+  Settings → Library.
+- Landscape two-pane, filter chips and a grid/list toggle are deferred to 0.5.1.
 
 ### 7.6 Visual language
 
-- Dark-only. Background `#171A21`, panel `#1B2838`, card `#16202D`, edge `#2A3F5A`,
-  accent `#66C0F4`, bright text `#F2F7FB`.
-- Panels: 6 dp corners, 1 dp outline. Pills: 2 dp corners.
-- Labels: bold, uppercase, 1.4 sp letter spacing.
-- No wallpaper of our own, no widgets. The home screen stays quiet and fast.
+- Dark-only graphite: base `#0F1113`, surface `#16191C`, raised `#1D2125`, high
+  `#252A2F`, hairline `#2C3238`; text `#E7EAED`, secondary `#A8AFB8`, muted `#8E96A0`.
+- One amber accent `#F2A65A`, an accent wash `#1FF2A65A`, on-accent `#1A1206`; status
+  tones success `#84D6B0`, warning `#E8C468`, error `#EF8F8F`.
+- 12 dp panels, 10 dp cards/buttons, 8 dp chips; 16 dp gutters; 48 dp top panel, 56 dp
+  dock, 56–64 dp list rows.
+- Sentence case; no all-caps labels, wide tracking or negative tracking on small text.
+- Original 24 dp vector shell icons and an amber ring/play brand mark. No icon pack,
+  third-party artwork, font or asset. No wallpaper or widgets.
+- Conventions are taken from desktop shells (Cinnamon/COSMIC); their code, palettes,
+  icons and assets are not. See [docs/ui-ux-research.md](docs/ui-ux-research.md).
 
-### 7.7 Copy rules
+### 7.7 Apps overlay
+
+- Full-height overlay above the shell; the dock is hidden.
+- Own 56 dp header: back arrow, `Apps`, app count.
+- Search autofocuses once; blank query → alphabetical letter sections; active query →
+  one ranked result list (label prefix, label substring, package substring).
+- Rows are 56 dp: 36 dp icon, label, one line. Long-press opens system app info.
+- States: loading, no apps, no match with `Clear`.
+- Back closes the overlay and returns to the exact screen it was opened from.
+
+### 7.8 Settings
+
+Settings is a full screen inside the shell; the dock stays visible. The top panel's back
+arrow returns to `settingsReturn`.
+
+- **Library** — folder count, add folder, per-root access + reconnect, rescan, forget all
+  (two-step), show recents, Butterscotch (open or install help), data.win checker.
+- **System** — home app, usage access, reduced motion (read-only system state).
+- **Privacy** — local counts, copy report, clear recents/covers (two-step).
+- **About** — version, about text, replay setup (two-step).
+- Rows whose capability is missing are hidden or disabled, never silently inert.
+- Destructive actions ask twice. A local message confirms the last action.
+
+### 7.9 Copy rules
 
 - Say what happened and what to do next. No engine jargon in primary UI.
 - "Butterscotch is not installed" is followed by the install URL.
 - A blocked `data.win` explains YYC/GMRT in one sentence.
 - Never blame the user for a system permission they have not granted.
+- Sentence case, no exclamation marks, no trailing periods on short labels.
 
-### 7.8 Known UX gaps
+### 7.10 Known UX gaps
 
 - Detector blockers and notes come from the pure-Kotlin `:detect` module and are not localised.
+- The date label does not refresh at midnight while the launcher stays in the foreground.
+- Landscape two-pane, filter chips, grid/list toggle and dock auto-hide are deferred.
 
 These are tracked in [ROADMAP.md](ROADMAP.md#backlog).
 
@@ -322,7 +372,7 @@ The full description is in [ARCHITECTURE.md](ARCHITECTURE.md). In short:
 
 | Module | Responsibility |
 | --- | --- |
-| `:app` | Compose home screen, drawer and detail panel, SAF scan, covers, offline WebView activity |
+| `:app` | Compose shell, Home/Library/Apps/Settings, detail dialog, SAF scan, covers, offline WebView activity |
 | `:library` | `Game` model, `GameRepository` seam and Room persistence |
 | `:detect` | Pure Kotlin `GameFolder` seam, engine fingerprinting and GameMaker WAD parsing |
 | `:runtimes` | `RuntimeAdapter` contract, adapter registry, GameMaker and RPG Maker adapters |
@@ -380,11 +430,11 @@ user-picked covers in `filesDir/covers`. The `data.win` checker copies the chose
 | Item | Why | Notes |
 | --- | --- | --- |
 | `CATEGORY_HOME` | Be a home app; grants shortcut-host permission | Core product requirement |
-| `CATEGORY_LAUNCHER` | Open IndieHost from another drawer | Convenience |
+| `CATEGORY_LAUNCHER` | Open IndieHost from another launcher | Convenience |
 | `CONFIRM_PIN_SHORTCUT` activity | Accept pins from Butterscotch | Exported, translucent, no history |
 | `PACKAGE_USAGE_STATS` | Read the system recents log | App-op granted in Settings, optional |
 | `<queries>` Butterscotch package | Resolve its launch intent on Android 11+ | Package visibility |
-| `<queries>` `MAIN`/`LAUNCHER` intent | Let the drawer see installed apps | Standard launcher visibility |
+| `<queries>` `MAIN`/`LAUNCHER` intent | Let Apps see installed apps | Standard launcher visibility |
 | `allowBackup="false"` | Keep game paths and recents off cloud backup | Hard constraint |
 
 There is no `INTERNET` permission and no runtime permission request.
@@ -400,7 +450,7 @@ Milestone 0 game bar. Measure with the protocol in [TESTING.md](TESTING.md).
 | --- | --- |
 | Cold start to first frame | ≤ 2.0 s |
 | Warm resume | ≤ 300 ms |
-| Drawer list ready (~100 apps) | ≤ 1.5 s |
+| Apps list ready (~100 apps) | ≤ 1.5 s |
 | Recents refresh | ≤ 500 ms |
 | Idle PSS | ≤ 120 MB |
 | Main-thread block | < 16 ms per frame; no operation > 200 ms |
@@ -480,6 +530,25 @@ Implementation is complete; criteria remain open until observed on the baseline 
 - [ ] The matrix is committed (device data only; no game files). — template committed,
       filled matrix blocked
 
+### 13.6 `0.5.0` shell redesign
+
+Host gate is green; device criteria stay open until observed on hardware.
+
+- [x] `ShellState` covers detail → Apps → Settings/Library → Home and Home-key reset;
+      `ShellStateTest` passes.
+- [x] Home uses a compact Continue card, recents and a three-row library preview; tools
+      moved to Settings → Library.
+- [x] Library groups rows by `LibraryReason`; `LibraryGroupingTest` passes.
+- [x] Apps is an alphabetical list with letter sections and ranked search;
+      `AppSectionsTest` passes.
+- [x] Settings keeps the dock and groups Library / System / Privacy / About.
+- [x] Graphite/amber tokens, original vectors and the amber launcher icon are in place;
+      `ContrastTest` passes on every surface.
+- [x] Host gate: `:detect:test` 19/19, `:app:testDebugUnitTest` 65/65,
+      `:library:test` and `:runtimes:test` green, debug APK builds.
+- [ ] Shell, rotation, TalkBack, dock, Apps overlay and Settings verified on the baseline
+      device. — MT-46…MT-54; no device here
+
 ---
 
 ## 14. Open questions
@@ -501,7 +570,7 @@ Implementation is complete; criteria remain open until observed on the baseline 
    while M1 is unreleased; replace it with explicit migrations before release.
 7. **Application id.** `com.indiehost.launcher` is explicitly a placeholder. Renaming
    changes shortcut ownership and installed-app identity; do it before a public release.
-8. **Launcher licence.** There is no `LICENSE` file. Choose one before publishing.
+8. **Launcher licence — resolved.** MIT; see [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md).
 9. **Internal branding identifiers — resolved.** `SteamTheme`/`Steam` were renamed to
    `IndieTheme`/`Indie`; the public version string was already clean (CON-07).
 10. **Localisation.** Move Compose copy into `strings.xml`; decide whether M1 or backlog.

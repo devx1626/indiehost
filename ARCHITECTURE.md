@@ -61,7 +61,17 @@ must stay free of Android imports so it can be unit-tested on the host.
 ```
 app/src/main/kotlin/com/indiehost/launcher/
   MainActivity.kt        state owner, lifecycle, launch/settings actions
-  HomeUi.kt              HomeScreen, AppDrawer, library rows/detail, checker UI
+  ShellState.kt          pure screen/apps/detail/settings-return reducer
+  Shell.kt               top panel, dock, backdrop, date label
+  Components.kt          shared panels, rows, buttons, search, brand mark
+  HomeScreen.kt          Continue card, recents, library preview
+  LibraryScreen.kt       search, lost folders, readiness groups
+  LibraryGrouping.kt     pure reason -> readiness group + filtering
+  AppsScreen.kt          full-height alphabetical overlay
+  AppSections.kt         pure A-Z sections and ranked search results
+  SettingsScreen.kt      grouped Library/System/Privacy/About screen
+  DataWinChecker.kt      local data.win inspector
+  GameDetailDialog.kt    shared detail dialog and host
   IndieTheme.kt          palette, typography, MaterialTheme wrapper
   InstalledApps.kt       LauncherApps -> LauncherApp, startMainActivity
   Recents.kt             usage-access + SharedPreferences recents
@@ -71,7 +81,7 @@ app/src/main/kotlin/com/indiehost/launcher/
   GameScanner.kt         pure walk, stable ids, upsert-never-delete import
   LibraryItem.kt         merge of scanned games and pinned shortcuts
   CoverStore.kt          downsample + store user-picked art in filesDir/covers
-  AppSearch.kt           pure case/accent-folding drawer search rules
+  AppSearch.kt           pure case/accent-folding app search rules
   CapabilityPolicy.kt / FeedbackPolicy.kt  pure gating and status urgency rules
   Contrast.kt / Motion.kt  pure WCAG ratio and reduced-motion rules
   (debug) LauncherPreviews.kt  device-less state previews, not shipped
@@ -115,7 +125,7 @@ onCreate
   ├─ loadLibrary()           // background Thread: Room read + cover decode
   ├─ refreshGames()          // synchronous: hasShortcutHostPermission + getShortcuts
   ├─ loadApps()              // background Thread: InstalledApps.load + Recents.pick
-  └─ setContent { IndieTheme { spinner until uiReady, then HomeScreen | AppDrawer } }
+  └─ setContent { IndieTheme { spinner until uiReady, then ShellScaffold | AppsScreen } }
 
 onResume
   ├─ refreshGames()          // pins may have changed in Butterscotch
@@ -124,7 +134,7 @@ onResume
   └─ if appsLoaded refreshRecents() else loadApps()
 
 onNewIntent
-  └─ drawerOpen = false      // pressing Home while already here returns home
+  └─ shell = shell.homeKey() // pressing Home while already here returns home
 ```
 
 `appsLoaded` and `loading` are `@Volatile` guards so `onResume` does not start a second
@@ -172,7 +182,7 @@ tap tile
 `LaunchOutcome.Launched` clears the status line; `Blocked` shows the reason. No game data
 crosses the process boundary.
 
-### 4.3 Drawer load
+### 4.3 Apps load
 
 ```
 MainActivity.loadApps() [main]
@@ -186,7 +196,8 @@ MainActivity.loadApps() [main]
 
 `InstalledApps.load` filters out IndieHost itself, keeps one activity per package, sorts by
 lowercased label and converts icons to `ImageBitmap` (max 256 px, no support-library
-helper).
+helper). `AppsScreen` re-sorts into A–Z sections on a blank query, or into one ranked list
+on a query; both rules are pure and host-tested in `AppSections`.
 
 ### 4.4 Recents merge
 
@@ -195,7 +206,7 @@ system recency (usage access, 3-day window)
   → map package -> latest RESUMED timestamp
   → sort newest first
   → append locally remembered launches (newest first)
-  → resolve against the drawer list (label + icon)
+  → resolve against the app list (label + icon)
   → take 8
 ```
 
@@ -220,7 +231,7 @@ large game file behind. Results are written to Compose state from the worker; se
 ### 4.6 Folder scan
 
 ```
-ADD GAMES FOLDER → OpenDocumentTree
+Add folder (Settings → Library) → OpenDocumentTree
   → GameFolderStore.add(uri)        // takePersistableUriPermission, remember only the URI
   → Thread "folder-scan" with a run id, progress callback and cancellation check
         for each remembered tree
@@ -419,15 +430,18 @@ All state is `mutableStateOf` fields on `MainActivity`:
 | `recents` | `List<LauncherApp>` | loader thread |
 | `usageAccess` | `Boolean` | loader thread |
 | `loadingApps` | `Boolean` | loader thread |
-| `drawerOpen` | `Boolean` | main |
+| `shell` | `ShellState` | main |
+| `showRecents` | `Boolean` | main (`LauncherPrefs`) |
 | `status` | `String` | main and worker threads |
 
 Compose snapshot state is safe to write from a background thread, but recomposition is
 scheduled on the main thread. A future refactor should move the loader into a ViewModel and
 post results to `Dispatchers.Main`; today the code relies on snapshot semantics.
 
-Process death resets everything: the drawer closes, the status clears, the checker report
-disappears. That is acceptable for a launcher, but it means `drawerOpen` is not persisted.
+`ShellState` is saved as screen/apps/detail/settings-return names in `onSaveInstanceState`,
+so rotation (and a restored process) returns to the same screen, overlay and dialog. A cold
+launch starts at Home. Search text and the checker report are `rememberSaveable`; in-flight
+work and transient status are not preserved.
 
 ### 6.2 Threading rules
 
@@ -526,10 +540,13 @@ Room is already implemented in `:library` (see §5.3). To change the schema:
 
 ### 9.3 Add a screen
 
-- Add a composable in `HomeUi.kt` (or a new file) and a branch in `MainActivity`'s
-  `setContent`.
-- Handle Back explicitly; the home screen should not exit the app.
-- Keep the screen built from system data or the repository; avoid hidden mutable state.
+- Add a composable in its own file, a `ShellScreen` value if it belongs in the dock, and a
+  branch in `MainActivity`'s `when (shell.screen)`.
+- Put navigation in `ShellState` (and a test in `ShellStateTest`); do not add another
+  `Boolean` for a layer.
+- Handle Back through `ShellState.back()`; the bare Home screen should not exit the app.
+- Reuse `ShellScaffold`, `DockContentPadding` and the shared components; keep the screen
+  built from system data or the repository, with no hidden mutable state.
 
 ---
 
@@ -544,7 +561,9 @@ Room is already implemented in `:library` (see §5.3). To change the schema:
 | Instrumented `GameDaoTest` never ran | `library/src/androidTest` | DAO behaviour is verified only by host mapping tests here; run `tools/device_checks.sh --dao` on a workstation | Blocked on device |
 | M1/M2 manual cases never ran | `TESTING.md` §3 | SAF, covers, WebView load and Back are compile/test verified, not device verified; script + synthetic fixture provided | Blocked on device |
 | Kotlin incremental cache flake | local Gradle builds | Test compilation can fail to see production top-level functions; use `-Pkotlin.incremental=false` | Local toolchain |
-| Missing `mipmap-xxxhdpi` | `app/src/main/res` | Pre-26 icon upscaled on xxxhdpi | Backlog |
+| Shell not device-verified | `Shell.kt`, `AppsScreen.kt`, `SettingsScreen.kt` | Layout, TalkBack order, dock hit areas and rotation are host/preview verified only | Blocked on device |
+| Date label is computed once | `Shell.kt` | A launcher left open across midnight shows yesterday's date | Backlog |
+| Settings snapshot does file I/O | `MainActivity.settingsSnapshot` | Cover count stats files during composition; small libraries are fine, large ones may jank | Backlog |
 | No ViewModel / coroutines | `MainActivity.kt` | Harder to test; snapshot writes from threads | Backlog |
 
 ---
@@ -571,10 +590,10 @@ Room is already implemented in `:library` (see §5.3). To change the schema:
 - Single Gradle build, four modules, version catalog absent (versions are inline).
 - Launcher licence: MIT ([LICENSE](LICENSE)); third-party licences are in
   [LICENSING.md](LICENSING.md).
-- `applicationId = "com.indiehost.launcher"` (unchanged), `versionCode = 6`,
-  `versionName = "0.4.1"`.
+- `applicationId = "com.indiehost.launcher"` (unchanged), `versionCode = 7`,
+  `versionName = "0.5.0"`.
 - Debug is built by CI; release signing is opt-in through four `INDIEHOST_*` environment
   variables, and the keystore stays outside the repository.
 - The Gradle wrapper jar is not committed; see [PREREQUISITES](PREREQUISITES.md).
-- Launcher icons: adaptive XML for API 26+, generated PNGs for mdpi–xxhdpi. The generator
-  also emits xxxhdpi, which is not committed yet.
+- Launcher icons: adaptive XML for API 26+, generated PNGs for mdpi–xxxhdpi from
+  `tools/make_icons.py` (Pillow, dev-only).

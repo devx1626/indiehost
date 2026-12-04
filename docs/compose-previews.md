@@ -3,13 +3,13 @@
 > **Status:** Preview state coverage is in the host gate; PNG rendering is documented but
 > not in the gate on this host.
 
-`app/src/debug/kotlin/com/indiehost/launcher/LauncherPreviews.kt` defines four previews of
-production composables with sample data: empty library, scanning with a blocked game, app
-drawer with no search matches, and drawer loading. Open them in Android Studio's preview
-pane (debug variant) to inspect layout without a device.
+`app/src/debug/kotlin/com/indiehost/launcher/LauncherPreviews.kt` defines seven previews of
+production composables with sample data: `home-empty`, `home-populated`, `library-groups`,
+`library-no-matches`, `apps-list`, `apps-no-matches` and `settings`. Open them in Android
+Studio's preview pane (debug variant) to inspect the shell and screens without a device.
 
 `app/src/testDebug/kotlin/com/indiehost/launcher/LauncherPreviewsTest.kt` (host, JUnit 4)
-asserts that `previewCases` still contains all four keys, so deleting or renaming a key
+asserts that `previewCases` still contains all seven keys, so deleting or renaming a key
 state fails the gate.
 
 ## Why PNG rendering is not in the gate
@@ -39,4 +39,4 @@ To enable PNG rendering on a workstation where Robolectric resolves the activity
    `app/build/preview-renders/{handheld,portrait}/`.
 3. Fail on an exception or a flat-colour pixel sample.
 
-Until then, MT-37 (TalkBack, focus, 48 dp targets) remains a manual device check.
+Until then, MT-37 and MT-50 (TalkBack, focus, 48 dp targets) remain manual device checks.
